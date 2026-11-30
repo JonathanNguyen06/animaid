@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AnimAid
 
-## Getting Started
+AnimAid is an anime-based web application featuring interactive games and tools for anime fans.
 
-First, run the development server:
+## Games
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+### Blind Anime Draft
+Build a team of randomly selected anime characters by assigning them to positions such as:
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Captain
+- Vice Captain
+- Support
+- Scout
+- Strategist
+- Assassin
+- Ace
+- Vanguard
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Characters are rated based on attributes including Power, Speed, IQ, Defense, Leadership, and Utility.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Features
 
-## Learn More
+- Anime character draft system
+- Character ratings and grades
+- Power Positions
+- Dynamic Duos
+- Series synergy bonuses
+- Multiplayer draft mode
+- Daily anime games
+- User profiles and high scores
 
-To learn more about Next.js, take a look at the following resources:
+## Tech Stack
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+- Firebase
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# Changelog
 
-## Deploy on Vercel
+All notable changes to AnimAid will be documented here.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## [1.5.0] - 2026-11-30
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Added
+- Random image variants for Riki Nendou
+- New anime characters and dynamic duos
+
+### Changed
+- Updated character balancing
+- Removed Google sign-in option
+
+### Fixed
+- Draft result transition issues
+- Multiplayer disconnect handling
+
+
+## [1.4.0] - 2026-11-29
+
+### Added
+- Dynamic Duo system
+- Ultra character rarity
+- Power Positions
+
+### Changed
+- Redesigned legendary pick reveal
+- Improved draft results page
+
+
+## [1.3.0]
+
+### Added
+- Multiplayer Blind Draft
+- Automatic forfeit after disconnect
+- Multiplayer results support
