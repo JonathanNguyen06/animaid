@@ -20,10 +20,10 @@ import {
 } from "@/data/draftCharacters";
 
 import {
-    applySynergyBonuses,
+    applySynergyBonuses, applyTeamBonuses,
     calculateDraftPower,
     draftPositions,
-    getDraftPickGrade,
+    getDraftPickGrade, getDynamicDuoMatchForCharacter,
 } from "@/data/draftLogic";
 
 import type {
@@ -47,6 +47,9 @@ import {
 import Loading from "@/app/components/Loading";
 
 import PositionBreakdownTooltip from "@/app/components/PositionBreakdownToolTip";
+import DynamicDuoReveal, {DynamicDuoRevealData} from "@/app/components/dynamic-duo/DynamicDuoReveal";
+import DynamicDuoRainbowAura from "@/app/components/dynamic-duo/DynamicDuoRainbowAura";
+import {RollingPower} from "@/app/components/RollingPower";
 
 
 const positionIcons:
@@ -229,6 +232,13 @@ export default function DailyPage() {
         setShowOptimalLineup,
     ] = useState(false);
 
+    const [
+        dynamicDuoReveal,
+        setDynamicDuoReveal,
+    ] = useState<DynamicDuoRevealData | null>(
+        null
+    );
+
 
     /*
      * Freeze the Daily date for this
@@ -285,6 +295,24 @@ export default function DailyPage() {
             : dailyCharacters[
             picks.length
             ] ?? null;
+
+    const currentDynamicDuo =
+        useMemo(() => {
+            if (!currentCharacter) {
+                return null;
+            }
+
+            return getDynamicDuoMatchForCharacter(
+                currentCharacter.id,
+                picks.map(
+                    pick =>
+                        pick.character.id
+                )
+            );
+        }, [
+            currentCharacter,
+            picks,
+        ]);
 
 
     const totalPower =
@@ -480,20 +508,18 @@ export default function DailyPage() {
                  * the current shared Draft logic.
                  */
 
-                const restoredWithSynergy =
-                    applySynergyBonuses(
+                const restoredWithBonuses =
+                    applyTeamBonuses(
                         restoredPicks
                     );
 
-
                 setPicks(
-                    restoredWithSynergy
+                    restoredWithBonuses
                 );
-
 
                 if (
                     progress.completed &&
-                    restoredWithSynergy.length ===
+                    restoredWithBonuses.length ===
                     draftPositions.length
                 ) {
                     setCompleted(
@@ -694,6 +720,11 @@ export default function DailyPage() {
             return;
         }
 
+        const activatedDynamicDuo =
+            currentDynamicDuo;
+
+        const pickedCharacter =
+            pendingPick.character;
 
         setSaving(
             true
@@ -739,7 +770,7 @@ export default function DailyPage() {
          */
 
         const updatedPicks =
-            applySynergyBonuses([
+            applyTeamBonuses([
                 ...picks,
                 newPick,
             ]);
@@ -794,6 +825,49 @@ export default function DailyPage() {
         setIsDraggingCard(
             false
         );
+
+        /*
+         * Dynamic Duo cinematic
+         */
+        if (activatedDynamicDuo) {
+            const partner =
+                draftCharacters.find(
+                    character =>
+                        character.id ===
+                        activatedDynamicDuo.partnerId
+                );
+
+            if (partner) {
+                const DUO_REVEAL_DURATION =
+                    2400;
+
+                setDynamicDuoReveal({
+                    imageUrl:
+                    activatedDynamicDuo
+                        .revealImageUrl,
+
+                    tier:
+                    activatedDynamicDuo
+                        .tier,
+
+                    bonus:
+                    activatedDynamicDuo
+                        .bonus,
+
+                    firstCharacterName:
+                    partner.name,
+
+                    secondCharacterName:
+                    pickedCharacter.name,
+                });
+
+                window.setTimeout(() => {
+                    setDynamicDuoReveal(
+                        null
+                    );
+                }, DUO_REVEAL_DURATION);
+            }
+        }
 
 
         if (didComplete) {
@@ -918,6 +992,13 @@ export default function DailyPage() {
                 text-white
             "
             >
+
+                {dynamicDuoReveal && (
+                    <DynamicDuoReveal
+                        duo={dynamicDuoReveal}
+                    />
+                )}
+
                 {/* ===================================== */}
                 {/* BACKGROUND */}
                 {/* ===================================== */}
@@ -1029,7 +1110,9 @@ export default function DailyPage() {
                                 text-yellow-300
                             "
                             >
-                                {totalPower}
+                                <RollingPower
+                                    value={totalPower}
+                                />
                             </p>
                         </div>
 
@@ -1185,14 +1268,19 @@ export default function DailyPage() {
                                                 bg-black
 
                                                 ${
-                                                    pick.hasSynergy
+                                                    pick.hasDynamicDuo
                                                         ? `
-                                                            border-pink-300
-                                                            shadow-[0_0_24px_rgba(244,114,182,0.55)]
+                                                            border-yellow-300
+                                                            shadow-[0_0_28px_rgba(250,204,21,0.5)]
                                                         `
-                                                        : getGradeGlow(
-                                                            pick.grade
-                                                        )
+                                                        : pick.hasSynergy
+                                                            ? `
+                                                                border-pink-300
+                                                                shadow-[0_0_24px_rgba(244,114,182,0.55)]
+                                                            `
+                                                            : getGradeGlow(
+                                                                pick.grade
+                                                            )
                                                 }
                                             `}
                                             >
@@ -1231,20 +1319,26 @@ export default function DailyPage() {
                                                     text-left
                                                 "
                                                 >
-                                                    {pick.hasSynergy && (
+                                                    {pick.hasDynamicDuo &&
+                                                    pick.dynamicDuoTier &&
+                                                    (pick.dynamicDuoBonus ?? 0) > 0 ? (
                                                         <p
                                                             className="
-                                                            mb-2
-                                                            text-xs
-                                                            font-black
-                                                            uppercase
-                                                            tracking-widest
-                                                            text-pink-300
-                                                        "
+                                                                mb-2
+                                                                text-xs
+                                                                font-black
+                                                                uppercase
+                                                                tracking-widest
+                                                                text-yellow-200
+                                                            "
                                                         >
+                                                            ⚡ {pick.dynamicDuoTier} Duo +{pick.dynamicDuoBonus}
+                                                        </p>
+                                                    ) : pick.hasSynergy ? (
+                                                        <p className="mb-2 text-xs font-black uppercase tracking-widest text-pink-300">
                                                             Series Link
                                                         </p>
-                                                    )}
+                                                    ) : null}
 
 
                                                     <h3
@@ -1304,9 +1398,9 @@ export default function DailyPage() {
                                                         <div className="text-right">
 
                                                             <p className="text-xl font-black text-white">
-                                                                {
-                                                                    pick.power
-                                                                }
+                                                                <RollingPower
+                                                                    value={pick.power}
+                                                                />
                                                             </p>
 
                                                             <p className="text-[9px] font-black uppercase tracking-widest text-white/35">
@@ -1699,14 +1793,19 @@ export default function DailyPage() {
                                                     bg-black
 
                                                     ${
-                                                        optimalPick.hasSynergy
+                                                        optimalPick.hasDynamicDuo
                                                             ? `
-                                                                border-pink-300
-                                                                shadow-[0_0_24px_rgba(244,114,182,0.55)]
+                                                                border-yellow-300
+                                                                shadow-[0_0_28px_rgba(250,204,21,0.5)]
                                                             `
-                                                            : getGradeGlow(
-                                                                optimalPick.grade
-                                                            )
+                                                            : optimalPick.hasSynergy
+                                                                ? `
+                                                                    border-pink-300
+                                                                    shadow-[0_0_24px_rgba(244,114,182,0.55)]
+                                                                `
+                                                                : getGradeGlow(
+                                                                    optimalPick.grade
+                                                                )
                                                     }
                                                 `}
                                                 >
@@ -1745,20 +1844,26 @@ export default function DailyPage() {
                                                         text-left
                                                     "
                                                     >
-                                                        {optimalPick.hasSynergy && (
+                                                        {optimalPick.hasDynamicDuo &&
+                                                        optimalPick.dynamicDuoTier &&
+                                                        (optimalPick.dynamicDuoBonus ?? 0) > 0 ? (
                                                             <p
                                                                 className="
-                                                                mb-2
-                                                                text-xs
-                                                                font-black
-                                                                uppercase
-                                                                tracking-widest
-                                                                text-pink-300
-                                                            "
+                                                                    mb-2
+                                                                    text-xs
+                                                                    font-black
+                                                                    uppercase
+                                                                    tracking-widest
+                                                                    text-yellow-200
+                                                                "
                                                             >
+                                                                ⚡ {optimalPick.dynamicDuoTier} Duo +{optimalPick.dynamicDuoBonus}
+                                                            </p>
+                                                        ) : optimalPick.hasSynergy ? (
+                                                            <p className="mb-2 text-xs font-black uppercase tracking-widest text-pink-300">
                                                                 Series Link
                                                             </p>
-                                                        )}
+                                                        ) : null}
 
 
                                                         <h3
@@ -1818,9 +1923,9 @@ export default function DailyPage() {
                                                             <div className="text-right">
 
                                                                 <p className="text-xl font-black text-white">
-                                                                    {
-                                                                        optimalPick.power
-                                                                    }
+                                                                    <RollingPower
+                                                                        value={optimalPick.power}
+                                                                    />
                                                                 </p>
 
                                                                 <p className="text-[9px] font-black uppercase tracking-widest text-white/35">
@@ -1943,6 +2048,13 @@ export default function DailyPage() {
                 py-6
             "
         >
+
+            {dynamicDuoReveal && (
+                <DynamicDuoReveal
+                    duo={dynamicDuoReveal}
+                />
+            )}
+
             {/* BACKGROUND */}
 
             <div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -2190,109 +2302,117 @@ export default function DailyPage() {
 
 
                         {currentCharacter && (
-                            <div
-                                draggable={
-                                    !pendingPick
-                                }
+                            <div className="relative">
 
-                                onDragStart={
-                                    handleDragStart
-                                }
+                                {currentDynamicDuo && (
+                                    <DynamicDuoRainbowAura />
+                                )}
 
-                                onDragEnd={
-                                    handleDragEnd
-                                }
+                                <div
+                                    draggable={
+                                        !pendingPick
+                                    }
 
-                                className={`
-                                    relative
-                                    min-h-[350px]
-                                    overflow-hidden
-                                    rounded-3xl
-                                    border
-                                    border-pink-500/30
-                                    bg-black
-                                    transition
-                                    shadow-[0_0_30px_rgba(236,72,153,0.18)]
+                                    onDragStart={
+                                        handleDragStart
+                                    }
 
-                                    ${
-                                    pendingPick
-                                        ? `
+                                    onDragEnd={
+                                        handleDragEnd
+                                    }
+
+                                    className={`
+                                        relative
+                                        z-10
+                                        min-h-[350px]
+                                        overflow-hidden
+                                        rounded-3xl
+                                        border
+                                        border-pink-500/30
+                                        bg-black
+                                        transition
+                                        shadow-[0_0_30px_rgba(236,72,153,0.18)]
+                        
+                                        ${
+                                        pendingPick
+                                            ? `
                                                 cursor-not-allowed
                                                 opacity-40
                                             `
-                                        : isDraggingCard
-                                            ? `
+                                            : isDraggingCard
+                                                ? `
                                                     cursor-grabbing
                                                     scale-95
                                                     opacity-40
                                                 `
-                                            : `
+                                                : `
                                                     cursor-grab
                                                     active:cursor-grabbing
                                                 `
-                                }
-                                `}
-                            >
-                                <img
-                                    src={
-                                        currentCharacter.imageUrl
-                                    }
-                                    alt={
-                                        currentCharacter.name
-                                    }
-                                    draggable={
-                                        false
-                                    }
-                                    className="
-                                        pointer-events-none
-                                        absolute
-                                        inset-0
-                                        h-full
-                                        w-full
-                                        object-cover
-                                        object-[50%_20%]
-                                    "
-                                />
-
-
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-transparent" />
-
-
-                                <div
-                                    className="
-                                        absolute
-                                        bottom-0
-                                        left-0
-                                        right-0
-                                        p-5
-                                    "
+                                        }
+                                    `}
                                 >
-                                    <p className="text-xs font-black uppercase tracking-widest text-pink-300">
-                                        Drag to Position
-                                    </p>
-
-
-                                    <h3
-                                        className="
-                                            mt-2
-                                            text-3xl
-                                            font-black
-                                            text-white
-                                            drop-shadow
-                                        "
-                                    >
-                                        {
+                                    <img
+                                        src={
+                                            currentCharacter.imageUrl
+                                        }
+                                        alt={
                                             currentCharacter.name
                                         }
-                                    </h3>
-
-
-                                    <p className="mt-1 text-sm font-medium text-white/65">
-                                        {
-                                            currentCharacter.anime
+                                        draggable={
+                                            false
                                         }
-                                    </p>
+                                        className="
+                                            pointer-events-none
+                                            absolute
+                                            inset-0
+                                            h-full
+                                            w-full
+                                            object-cover
+                                            object-[50%_20%]
+                                        "
+                                    />
 
+
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-transparent" />
+
+
+                                    <div
+                                        className="
+                                            absolute
+                                            bottom-0
+                                            left-0
+                                            right-0
+                                            p-5
+                                        "
+                                    >
+                                        <p className="text-xs font-black uppercase tracking-widest text-pink-300">
+                                            Drag to Position
+                                        </p>
+
+
+                                        <h3
+                                            className="
+                                                mt-2
+                                                text-3xl
+                                                font-black
+                                                text-white
+                                                drop-shadow
+                                            "
+                                        >
+                                            {
+                                                currentCharacter.name
+                                            }
+                                        </h3>
+
+
+                                        <p className="mt-1 text-sm font-medium text-white/65">
+                                            {
+                                                currentCharacter.anime
+                                            }
+                                        </p>
+
+                                    </div>
                                 </div>
                             </div>
                         )}
@@ -2724,15 +2844,20 @@ export default function DailyPage() {
                                                         transition
 
                                                         ${
-                                                        pick.hasSynergy
+                                                        pick.hasDynamicDuo
                                                             ? `
+                                                                border-yellow-300
+                                                                shadow-[0_0_28px_rgba(250,204,21,0.5)]
+                                                            `
+                                                            : pick.hasSynergy
+                                                                ? `
                                                                     border-pink-300
                                                                     shadow-[0_0_24px_rgba(244,114,182,0.55)]
                                                                 `
-                                                            : getGradeGlow(
-                                                                pick.grade
-                                                            )
-                                                    }
+                                                                : getGradeGlow(
+                                                                    pick.grade
+                                                                )
+                                                        }
                                                     `}
                                                 >
                                                     <img
@@ -2770,11 +2895,27 @@ export default function DailyPage() {
                                                             text-left
                                                         "
                                                     >
-                                                        {pick.hasSynergy && (
+                                                        {pick.hasDynamicDuo &&
+                                                        pick.dynamicDuoTier &&
+                                                        (pick.dynamicDuoBonus ?? 0) > 0 ? (
+                                                            <p
+                                                                className="
+                                                                    mb-2
+                                                                    text-xs
+                                                                    font-black
+                                                                    uppercase
+                                                                    tracking-widest
+                                                                    text-yellow-200
+                                                                    drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]
+                                                                "
+                                                            >
+                                                                ⚡ {pick.dynamicDuoTier} Duo +{pick.dynamicDuoBonus}
+                                                            </p>
+                                                        ) : pick.hasSynergy ? (
                                                             <p className="mb-2 text-xs font-black uppercase tracking-widest text-pink-300">
                                                                 Series Link
                                                             </p>
-                                                        )}
+                                                        ) : null}
 
 
                                                         <h3 className="text-xl font-black text-white drop-shadow">
@@ -2827,9 +2968,9 @@ export default function DailyPage() {
                                                             <div className="text-right">
 
                                                                 <p className="text-xl font-black text-white">
-                                                                    {
-                                                                        pick.power
-                                                                    }
+                                                                    <RollingPower
+                                                                        value={pick.power}
+                                                                    />
                                                                 </p>
 
                                                                 <p className="text-[9px] font-black uppercase tracking-widest text-white/35">

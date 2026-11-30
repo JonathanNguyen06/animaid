@@ -13,6 +13,8 @@ export type DraftCharacter = {
         defense: number;
     };
     rarity?: DraftRarity;
+
+    dynamicDuos?: DynamicDuoLink[];
 };
 
 export type DraftRarity = {
@@ -65,6 +67,25 @@ export type AnyDraftPosition =
     | DraftPosition
     | PowerPosition;
 
+export type DynamicDuoTier =
+    | "Linked"
+    | "Iconic"
+    | "Dynamic";
+
+export type DynamicDuoLink = {
+    partnerId: string;
+    tier: DynamicDuoTier;
+
+    revealImageUrl: string;
+};
+
+export const dynamicDuoTierBonuses:
+    Record<DynamicDuoTier, number> = {
+    Linked: 3,
+    Iconic: 4,
+    Dynamic: 5,
+};
+
 export const draftCharacters: DraftCharacter[] = [
     // Naruto
     {
@@ -80,6 +101,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 70,
             defense: 90,
         },
+        dynamicDuos: [
+            {
+                partnerId: "sasuke-uchiha",
+                tier: "Dynamic",
+                revealImageUrl: "/draft/dynamic-duos/naruto_sasuke.png",
+            },
+        ],
     },
     {
         id: "sasuke-uchiha",
@@ -108,6 +136,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 93,
             defense: 79,
         },
+        dynamicDuos: [
+            {
+                partnerId: "might-guy",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/kakashi_mightguy.jpg",
+            },
+        ],
     },
     {
         id: "itachi-uchiha",
@@ -214,6 +249,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 42,
             defense: 76,
         },
+        dynamicDuos: [
+            {
+                partnerId: "might-guy",
+                tier: "Iconic",
+                revealImageUrl: "/draft/dynamic-duos/rocklee_mightguy.avif",
+            },
+        ],
     },
     {
         id: "neji-hyuga",
@@ -270,6 +312,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 95,
             defense: 95,
         },
+        dynamicDuos: [
+            {
+                partnerId: "obito-uchiha",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/madara_obito.jpg",
+            },
+        ],
     },
     {
         id: "pain",
@@ -340,6 +389,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 82,
             defense: 92,
         },
+        dynamicDuos: [
+            {
+                partnerId: "tobirama-senju",
+                tier: "Iconic",
+                revealImageUrl: "/draft/dynamic-duos/hashirama_tobirama.jpeg",
+            },
+        ],
     },
     {
         id: "tobirama-senju",
@@ -373,6 +429,18 @@ export const draftCharacters: DraftCharacter[] = [
             type: "Ultra",
             position: "Captain",
         },
+        dynamicDuos: [
+            {
+                partnerId: "roronoa-zoro",
+                tier: "Dynamic",
+                revealImageUrl: "/draft/dynamic-duos/luffy_zoro.avif",
+            },
+            {
+                partnerId: "trafalgar-law",
+                tier: "Iconic",
+                revealImageUrl: "/draft/dynamic-duos/luffy_law.jpg",
+            },
+        ],
     },
     {
         id: "roronoa-zoro",
@@ -391,6 +459,13 @@ export const draftCharacters: DraftCharacter[] = [
             type: "Ultra",
             position: "Vice Captain",
         },
+        dynamicDuos: [
+            {
+                partnerId: "sanji",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/zoro_sanji.webp",
+            },
+        ],
     },
     {
         id: "sanji",
@@ -662,6 +737,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 73,
             defense: 90,
         },
+        dynamicDuos: [
+            {
+                partnerId: "rukia-kuchiki",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/ichigo_rukia.jpg",
+            },
+        ],
     },
     {
         id: "rukia-kuchiki",
@@ -736,6 +818,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 98,
             defense: 82,
         },
+        dynamicDuos: [
+            {
+                partnerId: "yoruichi-shihoin",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/kisuke_yoruichi.jpeg",
+            },
+        ],
     },
     {
         id: "yamamoto",
@@ -959,6 +1048,13 @@ export const draftCharacters: DraftCharacter[] = [
             type: "Ultra",
             position: "Ace",
         },
+        dynamicDuos: [
+            {
+                partnerId: "vegeta",
+                tier: "Dynamic",
+                revealImageUrl: "/draft/dynamic-duos/goku_vegeta.avif",
+            },
+        ],
     },
     {
         id: "vegeta",
@@ -1001,6 +1097,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 90,
             defense: 85,
         },
+        dynamicDuos: [
+            {
+                partnerId: "piccolo",
+                tier: "Iconic",
+                revealImageUrl: "/draft/dynamic-duos/piccolo_gohan.avif",
+            },
+        ],
     },
     {
         id: "future-trunks",
@@ -1085,6 +1188,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 82,
             defense: 90,
         },
+        dynamicDuos: [
+            {
+                partnerId: "android-18",
+                tier: "Dynamic",
+                revealImageUrl: "/draft/dynamic-duos/android17_android18.jpg",
+            },
+        ],
     },
     {
         id: "android-18",
@@ -1277,6 +1387,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 82,
             defense: 85,
         },
+        dynamicDuos: [
+            {
+                partnerId: "mikasa-ackerman",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/eren_mikasa.jpg",
+            },
+        ],
     },
     {
         id: "mikasa-ackerman",
@@ -1337,6 +1454,18 @@ export const draftCharacters: DraftCharacter[] = [
             type: "Ultra",
             position: "Captain",
         },
+        dynamicDuos: [
+            {
+                partnerId: "hange-zoe",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/erwin_hange.jpg",
+            },
+            {
+                partnerId: "levi-ackerman",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/erwin_levi.avif",
+            },
+        ],
     },
     {
         id: "hange-zoe",
@@ -1407,6 +1536,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 90,
             defense: 75,
         },
+        dynamicDuos: [
+            {
+                partnerId: "porco-galliard",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/porco_pieck.webp",
+            },
+        ],
     },
     {
         id: "porco-galliard",
@@ -1519,6 +1655,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 72,
             defense: 90,
         },
+        dynamicDuos: [
+            {
+                partnerId: "reiner-braun",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/reiner_bertholdt.png",
+            },
+        ],
     },
     // Fullmetal Alchemist: Brotherhood
     {
@@ -1534,6 +1677,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 92,
             defense: 72,
         },
+        dynamicDuos: [
+            {
+                partnerId: "alphonse-elric",
+                tier: "Iconic",
+                revealImageUrl: "/draft/dynamic-duos/edward_alphonse.avif",
+            },
+        ],
     },
     {
         id: "alphonse-elric",
@@ -1562,6 +1712,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 95,
             defense: 70,
         },
+        dynamicDuos: [
+            {
+                partnerId: "riza-hawkeye",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/roy_riza.jpg",
+            },
+        ],
     },
     {
         id: "riza-hawkeye",
@@ -1731,6 +1888,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 93,
             defense: 85,
         },
+        dynamicDuos: [
+            {
+                partnerId: "all-might",
+                tier: "Iconic",
+                revealImageUrl: "/draft/dynamic-duos/deku_allmight",
+            },
+        ],
     },
     {
         id: "katsuki-bakugo",
@@ -2020,6 +2184,13 @@ export const draftCharacters: DraftCharacter[] = [
             type: "Ultra",
             position: "Ace",
         },
+        dynamicDuos: [
+            {
+                partnerId: "genos",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/saitama_genos.avif",
+            },
+        ],
     },
     {
         id: "genos",
@@ -2189,6 +2360,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 78,
             defense: 78,
         },
+        dynamicDuos: [
+            {
+                partnerId: "nezuko-kamado",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/tanjiro_nezuko.webp",
+            },
+        ],
     },
     {
         id: "nezuko-kamado",
@@ -2314,7 +2492,14 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 84,
             iq: 68,
             defense: 78
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "obanai-iguro",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/obanai_mitsuri.jpg",
+            },
+        ],
     },
     {
         id: "obanai-iguro",
@@ -2469,7 +2654,14 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 82,
             iq: 65,
             defense: 85
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "killua-zoldyck",
+                tier: "Dynamic",
+                revealImageUrl: "/draft/dynamic-duos/gon_killua.jpg",
+            },
+        ],
     },
     {
         id: "killua-zoldyck",
@@ -2669,7 +2861,14 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 88,
             iq: 95,
             defense: 82
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "silva-zoldyck",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/zeno_silva.webp",
+            },
+        ],
     },
     {
         id: "illumi-zoldyck",
@@ -2754,7 +2953,14 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 88,
             iq: 68,
             defense: 90
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "aoi-todo",
+                tier: "Dynamic",
+                revealImageUrl: "/draft/dynamic-duos/yuji_todo.webp",
+            },
+        ],
     },
     {
         id: "megumi-fushiguro",
@@ -2796,7 +3002,14 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 99,
             iq: 96,
             defense: 99
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "suguru-geto",
+                tier: "Iconic",
+                revealImageUrl: "/draft/dynamic-duos/gojo_geto.avif",
+            },
+        ],
     },
     {
         id: "ryomen-sukuna",
@@ -3236,7 +3449,19 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 95,
             iq: 85,
             defense: 92
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "ban",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/meliodas_ban.avif",
+            },
+            {
+                partnerId: "elizabeth-liones",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/meliodas_elizabeth.jpeg",
+            },
+        ],
     },
     {
         id: "ban",
@@ -3253,7 +3478,7 @@ export const draftCharacters: DraftCharacter[] = [
         }
     },
     {
-        id: "king",
+        id: "king-7ds",
         name: "King",
         anime: "Seven Deadly Sins",
         imageUrl: "/draft/7ds/king.jpg",
@@ -3264,7 +3489,14 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 82,
             iq: 82,
             defense: 75
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "diane",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/diane_king.webp",
+            },
+        ],
     },
     {
         id: "diane",
@@ -3433,7 +3665,15 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 82,
             iq: 40,
             defense: 92
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "beam",
+                tier: "Dynamic",
+                revealImageUrl: "/draft/dynamic-duos/denji_beam.jpg",
+            },
+        ],
+
     },
     {
         id: "makima",
@@ -3574,7 +3814,19 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 90,
             iq: 65,
             defense: 95
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "yuno",
+                tier: "Iconic",
+                revealImageUrl: "/draft/dynamic-duos/asta_yuno.jpg",
+            },
+            {
+                partnerId: "yami-sukehiro",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/asta_yami.avif",
+            },
+        ],
     },
     {
         id: "yuno",
@@ -3686,7 +3938,14 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 98,
             iq: 60,
             defense: 72
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "magna",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/magna_luck.webp",
+            },
+        ],
     },
     {
         id: "finral-roulacase",
@@ -3799,7 +4058,19 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 88,
             iq: 75,
             defense: 92
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "lucy-heartfilia",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/natsu_lucy.jpeg",
+            },
+            {
+                partnerId: "gray-fullbuster",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/natsu_gray.jpg",
+            },
+        ],
     },
     {
         id: "lucy-heartfilia",
@@ -3841,7 +4112,15 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 85,
             iq: 82,
             defense: 95
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "jellal-fernandes",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/erza_jellal.jpg",
+            },
+        ],
+
     },
     {
         id: "wendy-marvell",
@@ -4080,7 +4359,19 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 88,
             iq: 82,
             defense: 95
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "shirou-emiya",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/saber_shirou.jpeg",
+            },
+            {
+                partnerId: "kiritsugu-emiya",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/saber_kiritsugu.jpg",
+            },
+        ],
     },
     {
         id: "shirou-emiya",
@@ -4137,7 +4428,14 @@ export const draftCharacters: DraftCharacter[] = [
             speed: 99,
             iq: 75,
             defense: 88
-        }
+        },
+        dynamicDuos: [
+            {
+                partnerId: "arthur-boyle",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/shinra_arthur.webp",
+            },
+        ],
     },
     {
         id: "arthur-boyle",
@@ -4421,6 +4719,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 92,
             defense: 98,
         },
+        dynamicDuos: [
+            {
+                partnerId: "igris",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/jinwoo_igris.webp",
+            },
+        ],
     },
     {
         id: "cha-haein",
@@ -4492,6 +4797,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 99,
             defense: 88,
         },
+        dynamicDuos: [
+            {
+                partnerId: "fern",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/frieren_fern.png",
+            },
+        ],
     },
     {
         id: "fern",
@@ -4637,6 +4949,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 88,
             defense: 85,
         },
+        dynamicDuos: [
+            {
+                partnerId: "gyro-zeppeli",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/johnny_gyro.jpeg",
+            },
+        ],
     },
     {
         id: "gyro-zeppeli",
@@ -4750,6 +5069,18 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 88,
             defense: 82,
         },
+        dynamicDuos: [
+            {
+                partnerId: "issei-hyoudou",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/rias_issei.jpg",
+            },
+            {
+                partnerId: "akeno-himejima",
+                tier: "Iconic",
+                revealImageUrl: "/draft/dynamic-duos/rias_akeno.jpeg",
+            },
+        ],
     },
     {
         id: "akeno-himejima",
@@ -4793,6 +5124,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 75,
             defense: 80,
         },
+        dynamicDuos: [
+            {
+                partnerId: "ken-ryuguji",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/mikey_draken.jpg",
+            },
+        ],
     },
     {
         id: "ken-ryuguji",
@@ -4893,6 +5231,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 75,
             defense: 88,
         },
+        dynamicDuos: [
+            {
+                partnerId: "ram",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/ram_rem.webp",
+            },
+        ],
     },
     {
         id: "ram",
@@ -4922,6 +5267,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 98,
             defense: 98,
         },
+        dynamicDuos: [
+            {
+                partnerId: "albedo",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/ainz_albedo.webp",
+            },
+        ],
     },
     {
         id: "albedo",
@@ -4984,6 +5336,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 99,
             defense: 15,
         },
+        dynamicDuos: [
+            {
+                partnerId: "shiro",
+                tier: "Linked",
+                revealImageUrl: "/draft/dynamic-duos/sora_shiro.webp",
+            },
+        ],
     },
     {
         id: "shiro",
@@ -5056,6 +5415,13 @@ export const draftCharacters: DraftCharacter[] = [
             iq: 82,
             defense: 95,
         },
+        dynamicDuos: [
+            {
+                partnerId: "griffith",
+                tier: "Dynamic",
+                revealImageUrl: "/draft/dynamic-duos/guts_griffith.png",
+            },
+        ],
     },
     {
         id: "griffith",

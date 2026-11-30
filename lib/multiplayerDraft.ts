@@ -9,7 +9,7 @@ import type {
 } from "@/types/multiplayerDraft";
 import {db} from "./firebase";
 import {
-    applyAscension, applyDisruption, applySynergyBonuses, Ascension,
+    applyAscension, applyDisruption, applySynergyBonuses, applyTeamBonuses, Ascension,
     calculateDraftPower, Disruption,
     draftPositions, getDraftPickGrade,
     getLetterGrade, getPowerPositionMatchupPoints,
@@ -20,6 +20,11 @@ import {PowerPosition, draftCharacters, AnyDraftPosition} from "@/data/draftChar
 import {DraftPick} from "@/types/draft";
 import {getDatabase, onDisconnect, ref, remove, set} from "firebase/database";
 import {get as getRealtime, serverTimestamp as realtimeServerTimestamp} from "@firebase/database";
+
+const TEST_MULTIPLAYER_DUO_IDS = [
+    "gon-freecss",
+    "killua-zoldyck",
+];
 
 function generateDraftCode(length = 6) {
     const characters =
@@ -74,6 +79,22 @@ function multiplayerPicksToDraftPicks(
                 hasSynergy:
                 pick.hasSynergy,
 
+                hasDynamicDuo:
+                    pick.hasDynamicDuo ??
+                    false,
+
+                dynamicDuoBonus:
+                    pick.dynamicDuoBonus ??
+                    0,
+
+                dynamicDuoTier:
+                    pick.dynamicDuoTier ??
+                    null,
+
+                dynamicDuoPartnerId:
+                    pick.dynamicDuoPartnerId ??
+                    null,
+
                 ascensionBonus:
                     pick.ascensionBonus ??
                     0,
@@ -113,6 +134,22 @@ function draftPicksToMultiplayerPicks(
             hasSynergy:
                 pick.hasSynergy ??
                 false,
+
+            hasDynamicDuo:
+                pick.hasDynamicDuo ??
+                false,
+
+            dynamicDuoBonus:
+                pick.dynamicDuoBonus ??
+                0,
+
+            dynamicDuoTier:
+                pick.dynamicDuoTier ??
+                null,
+
+            dynamicDuoPartnerId:
+                pick.dynamicDuoPartnerId ??
+                null,
 
             ascensionBonus:
                 pick.ascensionBonus ??
@@ -1578,6 +1615,30 @@ export async function selectDraftPowerPosition(
 function getRandomUnusedCharacterId(
     usedCharacterIds: string[]
 ) {
+
+    const testCharacterId =
+        TEST_MULTIPLAYER_DUO_IDS[
+            usedCharacterIds.length
+            ];
+
+    if (testCharacterId) {
+        const testCharacter =
+            draftCharacters.find(
+                character =>
+                    character.id ===
+                    testCharacterId
+            );
+
+        if (
+            testCharacter &&
+            !usedCharacterIds.includes(
+                testCharacter.id
+            )
+        ) {
+            return testCharacter.id;
+        }
+    }
+
     const availableCharacters =
         draftCharacters.filter(
             (character) =>
@@ -1725,7 +1786,7 @@ export async function ensureDraftRoundCharacter(
     );
 }
 
-function applyMultiplayerSynergyBonuses(
+function applyMultiplayerTeamBonuses(
     picks: MultiplayerDraftPick[]
 ) {
     const normalPicks =
@@ -1733,13 +1794,13 @@ function applyMultiplayerSynergyBonuses(
             picks
         );
 
-    const linkedPicks =
-        applySynergyBonuses(
+    const updatedPicks =
+        applyTeamBonuses(
             normalPicks
         );
 
     return draftPicksToMultiplayerPicks(
-        linkedPicks
+        updatedPicks
     );
 }
 
@@ -1923,12 +1984,26 @@ export async function submitMultiplayerDraftPick(
                 basePower,
 
                 grade:
-                    getLetterGrade(
+                    getDraftPickGrade(
+                        character,
+                        position,
                         basePower
                     ),
 
                 hasSynergy:
                     false,
+
+                hasDynamicDuo:
+                    false,
+
+                dynamicDuoBonus:
+                    0,
+
+                dynamicDuoTier:
+                    null,
+
+                dynamicDuoPartnerId:
+                    null,
 
                 ...(wildcardStats
                     ? {
@@ -1938,7 +2013,7 @@ export async function submitMultiplayerDraftPick(
             };
 
             const updatedPicks =
-                applyMultiplayerSynergyBonuses(
+                applyMultiplayerTeamBonuses(
                     [
                         ...existingPicks,
                         newPick,

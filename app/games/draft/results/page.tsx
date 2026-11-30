@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import type {
     DraftPosition,
-    AnyDraftPosition,
+    AnyDraftPosition, DynamicDuoTier,
 } from "@/data/draftCharacters";
 
 import type {
@@ -70,6 +70,34 @@ function getGradeStyle(grade: string) {
                     "border-pink-500/30 shadow-[0_0_20px_rgba(236,72,153,0.15)]",
                 grade: "text-pink-300",
             };
+    }
+}
+
+function getDynamicDuoBadgeStyle(
+    tier: DynamicDuoTier
+) {
+    switch (tier) {
+        case "Linked":
+            return `
+                border-cyan-300/25
+                bg-cyan-500/20
+                text-cyan-200
+            `;
+
+        case "Iconic":
+            return `
+                border-fuchsia-300/25
+                bg-fuchsia-500/20
+                text-fuchsia-200
+            `;
+
+        case "Dynamic":
+            return `
+                border-yellow-300/30
+                bg-yellow-500/20
+                text-yellow-200
+                shadow-[0_0_14px_rgba(250,204,21,0.15)]
+            `;
     }
 }
 
@@ -952,12 +980,34 @@ export default function DraftResultsPage() {
                                                         }
                                                     </span>
 
-                                                    {pick.hasSynergy && (
-                                                        <span className="animate-[draftBadgeDrop_550ms_250ms_cubic-bezier(.16,1,.3,1)_both] rounded-full border border-pink-300/20 bg-pink-500/20 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-pink-200 backdrop-blur-md">
-                                                            Series
-                                                            Link
+                                                    {pick.hasDynamicDuo &&
+                                                    pick.dynamicDuoTier &&
+                                                    (pick.dynamicDuoBonus ?? 0) > 0 ? (
+                                                        <span
+                                                            className={`
+                                                                animate-[draftBadgeDrop_550ms_250ms_cubic-bezier(.16,1,.3,1)_both]
+                                                                rounded-full
+                                                                border
+                                                                px-3
+                                                                py-1.5
+                                                                text-[10px]
+                                                                font-black
+                                                                uppercase
+                                                                tracking-widest
+                                                                backdrop-blur-md
+                                                    
+                                                                ${getDynamicDuoBadgeStyle(
+                                                                    pick.dynamicDuoTier
+                                                                )}
+                                                            `}
+                                                        >
+                                                            ⚡ {pick.dynamicDuoTier} +{pick.dynamicDuoBonus}
                                                         </span>
-                                                    )}
+                                                    ) : pick.hasSynergy ? (
+                                                        <span className="animate-[draftBadgeDrop_550ms_250ms_cubic-bezier(.16,1,.3,1)_both] rounded-full border border-pink-300/20 bg-pink-500/20 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-pink-200 backdrop-blur-md">
+                                                            Series Link
+                                                        </span>
+                                                    ) : null}
                                                 </div>
 
                                                 {/* Character info */}

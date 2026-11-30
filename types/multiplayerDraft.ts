@@ -1,5 +1,5 @@
 import type {
-    AnyDraftPosition, CharacterStat,
+    AnyDraftPosition, CharacterStat, DynamicDuoTier,
     PowerPosition,
 } from "@/data/draftCharacters";
 
@@ -137,6 +137,16 @@ export type MultiplayerDraftPick = {
     ascensionBonus?: number;
     disruptionPenalty?: number;
     wildcardStats?: CharacterStat[];
+
+    hasDynamicDuo?: boolean;
+
+    dynamicDuoBonus?: number;
+
+    dynamicDuoTier?:
+        DynamicDuoTier | null;
+
+    dynamicDuoPartnerId?:
+        string | null;
 };
 
 export type DraftMatchHistoryResult =

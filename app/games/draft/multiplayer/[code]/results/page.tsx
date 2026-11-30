@@ -10,7 +10,7 @@ import {
     prepareDraftRematch,
     requestDraftRematch, saveDraftMatchHistory, startDraftRematchIfReady,
 } from "@/lib/multiplayerDraft";
-import {draftCharacters,} from "@/data/draftCharacters";
+import {draftCharacters, DynamicDuoTier,} from "@/data/draftCharacters";
 import {
     draftPositions,
     ascensionInfo,
@@ -20,6 +20,7 @@ import {
 } from "@/data/draftLogic";
 import type {DraftMatch, MultiplayerDraftPlayerState,} from "@/types/multiplayerDraft";
 import {RevealProgressBar} from "@/app/components/RevealProgressBar";
+import {RollingPower} from "@/app/components/RollingPower";
 
 type MultiplayerRevealPhase =
     | "intro"
@@ -133,6 +134,34 @@ function getGradeStyle(grade: string) {
                 grade:
                     "text-gray-300",
             };
+    }
+}
+
+function getDynamicDuoBadgeStyle(
+    tier: DynamicDuoTier
+) {
+    switch (tier) {
+        case "Linked":
+            return `
+                border-cyan-300/25
+                bg-cyan-500/15
+                text-cyan-200
+            `;
+
+        case "Iconic":
+            return `
+                border-fuchsia-300/25
+                bg-fuchsia-500/15
+                text-fuchsia-200
+            `;
+
+        case "Dynamic":
+            return `
+                border-yellow-300/30
+                bg-yellow-500/15
+                text-yellow-200
+                shadow-[0_0_12px_rgba(250,204,21,0.12)]
+            `;
     }
 }
 
@@ -491,6 +520,31 @@ function HeadToHeadReveal({
                                     You
                                 </p>
 
+                                {slot.myPick.hasDynamicDuo &&
+                                    slot.myPick.dynamicDuoTier &&
+                                    (slot.myPick.dynamicDuoBonus ?? 0) > 0 && (
+                                        <div
+                                            className={`
+                                                mt-1
+                                                inline-flex
+                                                rounded-full
+                                                border
+                                                px-1.5
+                                                py-0.5
+                                                text-[6px]
+                                                font-black
+                                                uppercase
+                                                tracking-[0.08em]
+                                
+                                                ${getDynamicDuoBadgeStyle(
+                                                    slot.myPick.dynamicDuoTier
+                                                )}
+                                            `}
+                                        >
+                                            ⚡ {slot.myPick.dynamicDuoTier} +{slot.myPick.dynamicDuoBonus}
+                                        </div>
+                                    )}
+
                                 <p className="mt-0.5 line-clamp-2 text-sm font-black leading-tight text-white">
                                     {
                                         myCharacter.name
@@ -618,6 +672,31 @@ function HeadToHeadReveal({
                                     {opponentName}
                                 </p>
 
+                                {slot.opponentPick.hasDynamicDuo &&
+                                    slot.opponentPick.dynamicDuoTier &&
+                                    (slot.opponentPick.dynamicDuoBonus ?? 0) > 0 && (
+                                        <div
+                                            className={`
+                                                mt-1
+                                                inline-flex
+                                                rounded-full
+                                                border
+                                                px-1.5
+                                                py-0.5
+                                                text-[6px]
+                                                font-black
+                                                uppercase
+                                                tracking-[0.08em]
+                                
+                                                ${getDynamicDuoBadgeStyle(
+                                                    slot.opponentPick.dynamicDuoTier
+                                                )}
+                                            `}
+                                        >
+                                            ⚡ {slot.opponentPick.dynamicDuoTier} +{slot.opponentPick.dynamicDuoBonus}
+                                        </div>
+                                    )}
+
                                 <p className="mt-0.5 line-clamp-2 text-sm font-black leading-tight text-white">
                                     {
                                         opponentCharacter.name
@@ -721,96 +800,6 @@ function getMatchupOutcome(
     }
 
     return "tie";
-}
-
-function RollingPower({
-                          value,
-                      }: {
-    value: number;
-}) {
-    const [
-        displayed,
-        setDisplayed,
-    ] = useState(value);
-
-    useEffect(() => {
-        const from =
-            displayed;
-
-        if (
-            from === value
-        ) {
-            return;
-        }
-
-        const start =
-            performance.now();
-
-        const duration =
-            650;
-
-        let frame = 0;
-
-        function animate(
-            now: number
-        ) {
-            const progress =
-                Math.min(
-                    1,
-                    (
-                        now -
-                        start
-                    ) /
-                    duration
-                );
-
-            const eased =
-                1 -
-                Math.pow(
-                    1 -
-                    progress,
-                    3
-                );
-
-            setDisplayed(
-                Math.round(
-                    from +
-                    (
-                        value -
-                        from
-                    ) *
-                    eased
-                )
-            );
-
-            if (
-                progress < 1
-            ) {
-                frame =
-                    requestAnimationFrame(
-                        animate
-                    );
-            }
-        }
-
-        frame =
-            requestAnimationFrame(
-                animate
-            );
-
-        return () =>
-            cancelAnimationFrame(
-                frame
-            );
-    }, [
-        value,
-    ]);
-
-    return (
-        <span className="tabular-nums">
-            {displayed}
-        </span>
-    );
 }
 
 function CinematicMatchup({
@@ -1428,6 +1417,36 @@ function CinematicMatchup({
                                         {myCharacter.anime}
                                     </p>
 
+                                    {slot.myPick.hasDynamicDuo &&
+                                        slot.myPick.dynamicDuoTier &&
+                                        (slot.myPick.dynamicDuoBonus ?? 0) > 0 && (
+                                            <div
+                                                className={`
+                                                    mt-1
+                                                    inline-flex
+                                                    rounded-full
+                                                    border
+                                                    px-1.5
+                                                    py-0.5
+                                                    text-[6px]
+                                                    font-black
+                                                    uppercase
+                                                    tracking-[0.06em]
+                                    
+                                                    sm:mt-2
+                                                    sm:px-2
+                                                    sm:py-1
+                                                    sm:text-[9px]
+                                    
+                                                    ${getDynamicDuoBadgeStyle(
+                                                        slot.myPick.dynamicDuoTier
+                                                    )}
+                                                `}
+                                            >
+                                                ⚡ {slot.myPick.dynamicDuoTier} Duo +{slot.myPick.dynamicDuoBonus}
+                                            </div>
+                                        )}
+
                                     {slot.isPowerPosition && (
                                         <p className="mt-1 truncate text-[8px] font-black text-yellow-300 sm:mt-2 sm:text-xs">
                                             {myState.selectedPowerPosition}
@@ -1643,6 +1662,36 @@ function CinematicMatchup({
                                     <p className="mt-0.5 truncate text-[8px] font-semibold text-white/45 sm:mt-1 sm:text-xs">
                                         {opponentCharacter.anime}
                                     </p>
+
+                                    {slot.opponentPick.hasDynamicDuo &&
+                                        slot.opponentPick.dynamicDuoTier &&
+                                        (slot.opponentPick.dynamicDuoBonus ?? 0) > 0 && (
+                                            <div
+                                                className={`
+                                                    mt-1
+                                                    inline-flex
+                                                    rounded-full
+                                                    border
+                                                    px-1.5
+                                                    py-0.5
+                                                    text-[6px]
+                                                    font-black
+                                                    uppercase
+                                                    tracking-[0.06em]
+                                    
+                                                    sm:mt-2
+                                                    sm:px-2
+                                                    sm:py-1
+                                                    sm:text-[9px]
+                                    
+                                                    ${getDynamicDuoBadgeStyle(
+                                                        slot.opponentPick.dynamicDuoTier
+                                                    )}
+                                                `}
+                                            >
+                                                ⚡ {slot.opponentPick.dynamicDuoTier} Duo +{slot.opponentPick.dynamicDuoBonus}
+                                            </div>
+                                        )}
 
                                     {slot.isPowerPosition && (
                                         <p className="mt-1 truncate text-[8px] font-black text-yellow-300 sm:mt-2 sm:text-xs">

@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import {draftCharacters, DraftCharacter, DraftPosition, AnyDraftPosition,} from "@/data/draftCharacters";
+import {useEffect, useState, useRef, useMemo} from "react";
+import {draftCharacters, DraftCharacter, DraftPosition, AnyDraftPosition, DynamicDuoTier} from "@/data/draftCharacters";
 import {
-    applySynergyBonuses,
+    applyTeamBonuses,
     calculateDraftPower,
     draftPositions,
-    getDraftPickGrade,
+    getDraftPickGrade, getDynamicDuoMatchForCharacter,
 } from "@/data/draftLogic";
 import {auth, getDraftHighScore, saveDraftHighScore, type DraftHighScore,} from "@/lib/firebase";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import type { DraftPick, DraftResult } from "@/types/draft";
 import PositionBreakdownTooltip from "@/app/components/PositionBreakdownToolTip";
+import DynamicDuoRainbowAura from "@/app/components/dynamic-duo/DynamicDuoRainbowAura";
+import DynamicDuoReveal, {DynamicDuoRevealData} from "@/app/components/dynamic-duo/DynamicDuoReveal";
 
 
 const positionIcons: Record<DraftPosition, string> = {
@@ -53,12 +55,12 @@ function getGradeGlow(
     }
 }
 
-function getDraftGrade(average: number) {
-    if (average >= 94) return "Legendary";
-    if (average >= 88) return "S";
-    if (average >= 82) return "A";
-    if (average >= 74) return "B";
-    if (average >= 66) return "C";
+function getDraftGrade(totalPower: number) {
+    if (totalPower >= 750) return "Legendary";
+    if (totalPower >= 704) return "S";
+    if (totalPower >= 656) return "A";
+    if (totalPower >= 592) return "B";
+    if (totalPower >= 528) return "C";
     return "D";
 }
 
@@ -70,12 +72,46 @@ function getPositionIcon(position: AnyDraftPosition) {
     return "⚡";
 }
 
-function getRandomCharacter(usedIds: string[]) {
-    const available = draftCharacters.filter(
-        (character) => !usedIds.includes(character.id)
-    );
+const TEST_DUO_IDS = [
+    "",
+    "",
+];
 
-    return available[Math.floor(Math.random() * available.length)];
+function getRandomCharacter(
+    usedIds: string[]
+) {
+    const testCharacterId =
+        TEST_DUO_IDS[
+            usedIds.length
+            ];
+
+    if (testCharacterId) {
+        const testCharacter =
+            draftCharacters.find(
+                (character) =>
+                    character.id ===
+                    testCharacterId
+            );
+
+        if (testCharacter) {
+            return testCharacter;
+        }
+    }
+
+    const available =
+        draftCharacters.filter(
+            (character) =>
+                !usedIds.includes(
+                    character.id
+                )
+        );
+
+    return available[
+        Math.floor(
+            Math.random() *
+            available.length
+        )
+        ];
 }
 
 function LegendaryPickReveal({
@@ -1496,6 +1532,7 @@ export default function DraftPage() {
         position: AnyDraftPosition;
     } | null>(null);
     const [legendaryReveal, setLegendaryReveal] = useState<DraftPick | null>(null);
+    const [dynamicDuoReveal, setDynamicDuoReveal,] = useState<DynamicDuoRevealData | null>(null);
     const [isLeavingDraft, setIsLeavingDraft] = useState(false);
     const [showDraftInfo, setShowDraftInfo] = useState(false);
     const [hoveredInfoPosition, setHoveredInfoPosition,] = useState<AnyDraftPosition | null>(null);
@@ -1518,6 +1555,24 @@ export default function DraftPage() {
         picks.length === availablePositions.length;
 
     const gridPositions = draftPositions;
+
+    const currentDynamicDuo =
+        useMemo(() => {
+            if (!currentCharacter) {
+                return null;
+            }
+
+            return getDynamicDuoMatchForCharacter(
+                currentCharacter.id,
+                picks.map(
+                    pick =>
+                        pick.character.id
+                )
+            );
+        }, [
+            currentCharacter,
+            picks,
+        ]);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -1634,7 +1689,10 @@ export default function DraftPage() {
         setIsDraggingCard(false);
     }
 
-    async function finishDraft(finalPicks: DraftPick[]) {
+    async function finishDraft(
+        finalPicks: DraftPick[],
+        revealDelay = 800
+    ) {
         const completedTotalPower = finalPicks.reduce(
             (total, pick) => total + pick.power,
             0
@@ -1645,7 +1703,7 @@ export default function DraftPage() {
         );
 
         const completedGrade = getDraftGrade(
-            completedAveragePower
+            completedTotalPower
         );
 
         const isNewRecord =
@@ -1718,8 +1776,10 @@ export default function DraftPage() {
         setIsLeavingDraft(true);
 
         window.setTimeout(() => {
-            router.push("/games/draft/results");
-        }, 800);
+            router.push(
+                "/games/draft/results"
+            );
+        }, revealDelay);
     }
 
     function handleMobilePositionTap(
@@ -1729,7 +1789,8 @@ export default function DraftPage() {
             !currentCharacter ||
             draftComplete ||
             isLeavingDraft ||
-            legendaryReveal
+            legendaryReveal ||
+            dynamicDuoReveal
         ) {
             return;
         }
@@ -1773,6 +1834,9 @@ export default function DraftPage() {
     function confirmPick() {
         if (!pendingPick) return;
 
+        const activatedDynamicDuo =
+            currentDynamicDuo;
+
         const basePower =
             calculateDraftPower(
                 pendingPick.character,
@@ -1799,7 +1863,11 @@ export default function DraftPage() {
                 ),
         };
 
-        const updatedPicks = applySynergyBonuses([...picks, newPick]);
+        const updatedPicks =
+            applyTeamBonuses([
+                ...picks,
+                newPick,
+            ]);
 
         const revealedPick = updatedPicks.find(
             (pick) => pick.position === pendingPick.position
@@ -1815,7 +1883,59 @@ export default function DraftPage() {
         setPendingPick(null);
         setHoveredPosition(null);
 
+        let revealDuration = 0;
+
         if (
+            activatedDynamicDuo
+        ) {
+            const partner =
+                draftCharacters.find(
+                    (character) =>
+                        character.id ===
+                        activatedDynamicDuo
+                            .partnerId
+                );
+
+            if (partner) {
+                const DUO_REVEAL_DURATION =
+                    2400;
+
+                revealDuration =
+                    DUO_REVEAL_DURATION;
+
+                setLegendaryReveal(
+                    null
+                );
+
+                setDynamicDuoReveal({
+                    imageUrl:
+                    activatedDynamicDuo
+                        .revealImageUrl,
+
+                    tier:
+                    activatedDynamicDuo
+                        .tier,
+
+                    bonus:
+                    activatedDynamicDuo
+                        .bonus,
+
+                    firstCharacterName:
+                    partner.name,
+
+                    secondCharacterName:
+                    pendingPick
+                        .character
+                        .name,
+                });
+
+                window.setTimeout(() => {
+                    setDynamicDuoReveal(
+                        null
+                    );
+                }, DUO_REVEAL_DURATION);
+            }
+        } else if (
             revealedPick &&
             (
                 revealedPick.grade === "S" ||
@@ -1823,16 +1943,19 @@ export default function DraftPage() {
                 revealedPick.grade === "U"
             )
         ) {
-            setLegendaryReveal(
-                revealedPick
-            );
-
             const legendaryRevealDuration =
                 revealedPick.grade === "U"
                     ? 2300
                     : revealedPick.grade === "S+"
                         ? 2050
                         : 1850;
+
+            revealDuration =
+                legendaryRevealDuration;
+
+            setLegendaryReveal(
+                revealedPick
+            );
 
             window.setTimeout(() => {
                 setLegendaryReveal(
@@ -1845,7 +1968,13 @@ export default function DraftPage() {
             updatedPicks.length === availablePositions.length;
 
         if (completedDraft) {
-            void finishDraft(updatedPicks);
+            void finishDraft(
+                updatedPicks,
+                revealDuration > 0
+                    ? revealDuration
+                    : 800
+            );
+
             return;
         }
 
@@ -2018,9 +2147,19 @@ export default function DraftPage() {
                     </div>
                 </div>
             )}
-            {legendaryReveal && (
-                <LegendaryPickReveal pick={legendaryReveal} />
+
+            {dynamicDuoReveal && (
+                <DynamicDuoReveal
+                    duo={dynamicDuoReveal}
+                />
             )}
+
+            {legendaryReveal &&
+                !dynamicDuoReveal && (
+                    <LegendaryPickReveal
+                        pick={legendaryReveal}
+                    />
+                )}
 
             {isLeavingDraft && (
                 <div className="pointer-events-none fixed inset-0 z-[90] bg-black/10 backdrop-blur-[1px]">
@@ -2224,39 +2363,45 @@ export default function DraftPage() {
                                 Current Character
                             </h2>
 
-                            <div
-                                draggable={!pendingPick}
-                                onDragStart={handleDragStart}
-                                onDragEnd={handleDragEnd}
-                                className={`relative min-h-[390px] overflow-hidden rounded-3xl border border-pink-500/30 bg-black transition shadow-[0_0_30px_rgba(236,72,153,0.18)] ${
-                                    pendingPick
-                                        ? "cursor-not-allowed opacity-40"
-                                        : isDraggingCard
-                                            ? "cursor-grabbing scale-95 opacity-40"
-                                            : "cursor-grab active:cursor-grabbing"
-                                }`}
-                            >
-                                <img
-                                    src={currentCharacter.imageUrl}
-                                    alt={currentCharacter.name}
-                                    draggable={false}
-                                    className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_20%]"
-                                />
+                            <div className="relative">
+                                {currentDynamicDuo && (
+                                    <DynamicDuoRainbowAura />
+                                )}
 
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+                                <div
+                                    draggable={!pendingPick}
+                                    onDragStart={handleDragStart}
+                                    onDragEnd={handleDragEnd}
+                                    className={`relative z-10 min-h-[390px] overflow-hidden rounded-3xl border border-pink-500/30 bg-black transition shadow-[0_0_30px_rgba(236,72,153,0.18)] ${
+                                        pendingPick
+                                            ? "cursor-not-allowed opacity-40"
+                                            : isDraggingCard
+                                                ? "cursor-grabbing scale-95 opacity-40"
+                                                : "cursor-grab active:cursor-grabbing"
+                                    }`}
+                                >
+                                    <img
+                                        src={currentCharacter.imageUrl}
+                                        alt={currentCharacter.name}
+                                        draggable={false}
+                                        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_20%]"
+                                    />
 
-                                <div className="absolute bottom-0 left-0 right-0 p-5">
-                                    <p className="text-xs font-bold uppercase tracking-widest text-purple-300">
-                                        Drag to Position
-                                    </p>
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
 
-                                    <h3 className="mt-2 text-3xl font-black text-white drop-shadow">
-                                        {currentCharacter.name}
-                                    </h3>
+                                    <div className="absolute bottom-0 left-0 right-0 p-5">
+                                        <p className="text-xs font-bold uppercase tracking-widest text-purple-300">
+                                            Drag to Position
+                                        </p>
 
-                                    <p className="text-base font-medium text-white/75">
-                                        {currentCharacter.anime}
-                                    </p>
+                                        <h3 className="mt-2 text-3xl font-black text-white drop-shadow">
+                                            {currentCharacter.name}
+                                        </h3>
+
+                                        <p className="text-base font-medium text-white/75">
+                                            {currentCharacter.anime}
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
 
@@ -2343,127 +2488,135 @@ export default function DraftPage() {
 
                                 {/* CHARACTER CARD */}
 
-                                <div
-                                    className={`
-                                        mobile-current-character-card
-                                        relative
-                                        h-[210px]
-                                        overflow-hidden
-                                        rounded-3xl
-                                        border
-                                        border-pink-500/30
-                                        bg-black
-                                        shadow-[0_0_25px_rgba(236,72,153,0.12)]
-                                        transition-all
+                                <div className="relative">
+                                    {currentDynamicDuo && (
+                                        <DynamicDuoRainbowAura />
+                                    )}
+
+                                    <div
+                                        className={`
+                                            mobile-current-character-card
+                                            relative
+                                            z-10
+                                            h-[210px]
+                                            overflow-hidden
+                                            rounded-3xl
+                                            border
+                                            border-pink-500/30
+                                            bg-black
+                                            shadow-[0_0_25px_rgba(236,72,153,0.12)]
+                                            transition-all
                                 
-                                        ${
-                                        pendingPick
-                                            ? "opacity-55"
-                                            : ""
-                                        }
-                                    `}
-                                >
-                                    <img
-                                        src={
-                                            currentCharacter.imageUrl
-                                        }
-                                        alt={
-                                            currentCharacter.name
-                                        }
-                                        draggable={false}
-                                        className="
-                                            pointer-events-none
-                                            absolute
-                                            inset-0
-                                            h-full
-                                            w-full
-                                            object-cover
-                                            object-[50%_20%]
-                                        "
-                                    />
-
-                                    <div
-                                        className="
-                                            absolute
-                                            inset-0
-                                            bg-gradient-to-t
-                                            from-black
-                                            via-black/20
-                                            to-transparent
-                                        "
-                                    />
-
-
-                                    {/* CHARACTER INFO */}
-
-                                    <div
-                                        className="
-                                            absolute
-                                            bottom-0
-                                            left-0
-                                            right-0
-                                            p-4
-                                        "
+                                            ${
+                                            pendingPick
+                                                ? "opacity-55"
+                                                : ""
+                                            }
+                                        `}
                                     >
-                                        <h3
-                                            className="
-                                                truncate
-                                                text-2xl
-                                                font-black
-                                                text-white
-                                                drop-shadow
-                                            "
-                                        >
-                                            {
+
+                                        <img
+                                            src={
+                                                currentCharacter.imageUrl
+                                            }
+                                            alt={
                                                 currentCharacter.name
                                             }
-                                        </h3>
-
-                                        <p
+                                            draggable={false}
                                             className="
-                                                mobile-current-anime
-                                                mt-0.5
-                                                truncate
-                                                text-xs
-                                                font-semibold
-                                                text-white/60
+                                                pointer-events-none
+                                                absolute
+                                                inset-0
+                                                h-full
+                                                w-full
+                                                object-cover
+                                                object-[50%_20%]
                                             "
-                                        >
-                                            {currentCharacter.anime}
-                                        </p>
-                                    </div>
+                                        />
 
-
-                                    {/* PENDING INDICATOR */}
-
-                                    {pendingPick && (
                                         <div
                                             className="
                                                 absolute
-                                                right-3
-                                                top-3
-                                                rounded-full
-                                                border
-                                                border-yellow-300/30
-                                                bg-black/75
-                                                px-3
-                                                py-1.5
-                                                backdrop-blur-xl
+                                                inset-0
+                                                bg-gradient-to-t
+                                                from-black
+                                                via-black/20
+                                                to-transparent
+                                            "
+                                        />
+
+
+                                        {/* CHARACTER INFO */}
+
+                                        <div
+                                            className="
+                                                absolute
+                                                bottom-0
+                                                left-0
+                                                right-0
+                                                p-4
                                             "
                                         >
-                                            <p
+                                            <h3
                                                 className="
-                                                    text-[8px]
+                                                    truncate
+                                                    text-2xl
                                                     font-black
-                                                    uppercase
-                                                    tracking-[0.16em]
-                                                    text-yellow-200
+                                                    text-white
+                                                    drop-shadow
                                                 "
                                             >
-                                                Position Selected
+                                                {
+                                                    currentCharacter.name
+                                                }
+                                            </h3>
+
+                                            <p
+                                                className="
+                                                    mobile-current-anime
+                                                    mt-0.5
+                                                    truncate
+                                                    text-xs
+                                                    font-semibold
+                                                    text-white/60
+                                                "
+                                            >
+                                                {currentCharacter.anime}
                                             </p>
                                         </div>
-                                    )}
+
+
+                                        {/* PENDING INDICATOR */}
+
+                                        {pendingPick && (
+                                            <div
+                                                className="
+                                                    absolute
+                                                    right-3
+                                                    top-3
+                                                    rounded-full
+                                                    border
+                                                    border-yellow-300/30
+                                                    bg-black/75
+                                                    px-3
+                                                    py-1.5
+                                                    backdrop-blur-xl
+                                                "
+                                            >
+                                                <p
+                                                    className="
+                                                        text-[8px]
+                                                        font-black
+                                                        uppercase
+                                                        tracking-[0.16em]
+                                                        text-yellow-200
+                                                    "
+                                                >
+                                                    Position Selected
+                                                </p>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
 
 
@@ -2804,6 +2957,24 @@ export default function DraftPage() {
                                                     </p>
                                                 </div>
                                             )}
+
+                                            {pick?.hasDynamicDuo &&
+                                                pick.dynamicDuoTier &&
+                                                (pick.dynamicDuoBonus ?? 0) > 0 && (
+                                                    <p
+                                                        className="
+                                                            mt-0.5
+                                                            truncate
+                                                            text-[7px]
+                                                            font-black
+                                                            uppercase
+                                                            tracking-[0.07em]
+                                                            text-yellow-200
+                                                        "
+                                                    >
+                                                        ⚡ {pick.dynamicDuoTier} +{pick.dynamicDuoBonus}
+                                                    </p>
+                                                )}
                                         </button>
                                     );
                                 })}
@@ -2941,9 +3112,11 @@ export default function DraftPage() {
                                             {pick && (
                                                 <div
                                                     className={`relative mt-3 min-h-[255px] overflow-hidden rounded-2xl border-2 bg-black transition ${
-                                                        pick.hasSynergy
-                                                            ? "border-pink-300 shadow-[0_0_24px_rgba(244,114,182,0.55)]"
-                                                            : getGradeGlow(pick.grade)
+                                                        pick.hasDynamicDuo
+                                                            ? "border-yellow-300 shadow-[0_0_28px_rgba(250,204,21,0.5)]"
+                                                            : pick.hasSynergy
+                                                                ? "border-pink-300 shadow-[0_0_24px_rgba(244,114,182,0.55)]"
+                                                                : getGradeGlow(pick.grade)
                                                     }`}
                                                 >
                                                     <img
@@ -2956,11 +3129,30 @@ export default function DraftPage() {
                                                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
 
                                                     <div className="absolute bottom-0 left-0 right-0 p-4 text-left">
-                                                        {pick.hasSynergy && (
-                                                            <p className="mb-2 text-xs font-black uppercase tracking-widest text-pink-300">
-                                                                Series Link
-                                                            </p>
-                                                        )}
+                                                        {pick.hasSynergy &&
+                                                            !pick.hasDynamicDuo && (
+                                                                <p className="mb-2 text-xs font-black uppercase tracking-widest text-pink-300">
+                                                                    Series Link
+                                                                </p>
+                                                            )}
+
+                                                        {pick.hasDynamicDuo &&
+                                                            pick.dynamicDuoTier &&
+                                                            (pick.dynamicDuoBonus ?? 0) > 0 && (
+                                                                <p
+                                                                    className="
+                                                                        mb-2
+                                                                        text-xs
+                                                                        font-black
+                                                                        uppercase
+                                                                        tracking-widest
+                                                                        text-yellow-200
+                                                                        drop-shadow-[0_0_8px_rgba(250,204,21,0.55)]
+                                                                    "
+                                                                >
+                                                                    ⚡ {pick.dynamicDuoTier} Duo +{pick.dynamicDuoBonus}
+                                                                </p>
+                                                            )}
 
                                                         <h3 className="text-xl font-black text-white drop-shadow">
                                                             {pick.character.name}

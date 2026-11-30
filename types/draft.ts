@@ -3,7 +3,7 @@
 import type {
     AnyDraftPosition, CharacterStat,
     DraftCharacter,
-    DraftPosition,
+    DraftPosition, DynamicDuoTier,
 } from "@/data/draftCharacters";
 import {Ascension} from "@/data/draftLogic";
 
@@ -20,6 +20,16 @@ export type DraftPick = {
     ascensionBonus?: number;
     disruptionPenalty?: number;
     wildcardStats?: CharacterStat[];
+
+    hasDynamicDuo?: boolean;
+
+    dynamicDuoBonus?: number;
+
+    dynamicDuoTier?:
+        DynamicDuoTier | null;
+
+    dynamicDuoPartnerId?:
+        string | null;
 };
 
 export type DraftResult = {

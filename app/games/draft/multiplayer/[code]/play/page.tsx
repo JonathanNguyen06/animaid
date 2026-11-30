@@ -20,7 +20,7 @@ import {
     type Disruption,
     disruptionInfo,
     draftPositions,
-    getAscensionPreview,
+    getAscensionPreview, getDynamicDuoMatchForCharacter,
     powerPositionInfo,
 } from "@/data/draftLogic";
 import type {DraftMatch, MultiplayerDraftPlayerState,} from "@/types/multiplayerDraft";
@@ -29,6 +29,9 @@ import {draftCharacters,} from "@/data/draftCharacters";
 import {listenToDraftPresence, registerDraftPresence,} from "@/lib/draftPresence";
 import {DraftPick} from "@/types/draft";
 import PositionBreakdownTooltip from "@/app/components/PositionBreakdownToolTip";
+import DynamicDuoReveal, {DynamicDuoRevealData} from "@/app/components/dynamic-duo/DynamicDuoReveal";
+import DynamicDuoRainbowAura from "@/app/components/dynamic-duo/DynamicDuoRainbowAura";
+import {RollingPower} from "@/app/components/RollingPower";
 
 type DecisionTimerMode =
     | "power"
@@ -234,6 +237,7 @@ export default function MultiplayerDraftPlayPage() {
     const [pendingPowerPosition, setPendingPowerPosition,] = useState<PowerPosition | null>(null);
     const [pendingAscension, setPendingAscension,] = useState<Ascension | null>(null);
     const [pendingDisruption, setPendingDisruption,] = useState<Disruption | null>(null);
+    const [dynamicDuoReveal, setDynamicDuoReveal,] = useState<DynamicDuoRevealData | null>(null);
 
     const positionIcons:
         Record<DraftPosition, string> = {
@@ -2199,10 +2203,24 @@ export default function MultiplayerDraftPlayPage() {
             !user ||
             !pendingPosition ||
             submittingPick ||
-            mySubmitted
+            mySubmitted ||
+            !currentCharacter
         ) {
             return;
         }
+
+        /*
+         * Snapshot these BEFORE Firestore updates.
+         *
+         * Once the pick is submitted, the player state can
+         * immediately move to the next round and change the
+         * current character.
+         */
+        const activatedDynamicDuo =
+            currentDynamicDuo;
+
+        const pickedCharacter =
+            currentCharacter;
 
         setSubmittingPick(true);
 
@@ -2214,6 +2232,49 @@ export default function MultiplayerDraftPlayPage() {
             );
 
             setPendingPosition(null);
+
+            /*
+             * Dynamic Duo cinematic
+             */
+            if (activatedDynamicDuo) {
+                const partner =
+                    draftCharacters.find(
+                        (character) =>
+                            character.id ===
+                            activatedDynamicDuo.partnerId
+                    );
+
+                if (partner) {
+                    const DUO_REVEAL_DURATION =
+                        2400;
+
+                    setDynamicDuoReveal({
+                        imageUrl:
+                        activatedDynamicDuo
+                            .revealImageUrl,
+
+                        tier:
+                        activatedDynamicDuo
+                            .tier,
+
+                        bonus:
+                        activatedDynamicDuo
+                            .bonus,
+
+                        firstCharacterName:
+                        partner.name,
+
+                        secondCharacterName:
+                        pickedCharacter.name,
+                    });
+
+                    window.setTimeout(() => {
+                        setDynamicDuoReveal(
+                            null
+                        );
+                    }, DUO_REVEAL_DURATION);
+                }
+            }
         } catch (error) {
             console.error(
                 "Failed to submit pick:",
@@ -2287,6 +2348,17 @@ export default function MultiplayerDraftPlayPage() {
                 character.id ===
                 playerState.currentCharacterId
         ) ?? null
+            : null;
+
+    const currentDynamicDuo =
+        currentCharacter
+            ? getDynamicDuoMatchForCharacter(
+                currentCharacter.id,
+                playerState.picks.map(
+                    (pick) =>
+                        pick.characterId
+                )
+            )
             : null;
 
     const isHost =
@@ -2549,6 +2621,12 @@ export default function MultiplayerDraftPlayPage() {
 
     return (
         <main className="mx-auto min-h-[calc(100vh-130px)] max-w-[1700px] px-4 py-6">
+
+            {dynamicDuoReveal && (
+                <DynamicDuoReveal
+                    duo={dynamicDuoReveal}
+                />
+            )}
 
             {/* ========================================================= */}
             {/* BACKGROUND */}
@@ -3118,117 +3196,127 @@ export default function MultiplayerDraftPlayPage() {
                                     </p>
 
                                     {currentCharacter ? (
-                                        <div
-                                            draggable={
-                                                bothRollsLocked &&
-                                                !pendingPosition &&
-                                                !mySubmitted
-                                            }
-                                            onDragStart={
-                                                handleDragStart
-                                            }
-                                            onDragEnd={
-                                                handleDragEnd
-                                            }
-                                            className={`
-                                                relative
-                                                h-[220px]
-                                                sm:h-auto
-                                                sm:min-h-[410px]
-                                                overflow-hidden
-                                                rounded-3xl
-                                                border border-pink-500/30
-                                                bg-black
-                                                shadow-[0_0_30px_rgba(236,72,153,0.18)]
-                                                transition
-                                                ${
-                                                mySubmitted
-                                                    ? "cursor-not-allowed opacity-50"
-                                                    : pendingPosition
-                                                        ? "cursor-not-allowed opacity-40"
-                                                        : isDraggingCard
-                                                            ? "cursor-grabbing scale-95 opacity-40"
-                                                            : "cursor-grab active:cursor-grabbing"
-                                                }
-                                            `}
-                                        >
-                                            <img
-                                                src={currentCharacter.imageUrl}
-                                                alt={currentCharacter.name}
-                                                draggable={false}
-                                                className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_20%]"
-                                            />
+                                            <div className="relative">
 
-                                            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+                                                {currentDynamicDuo && (
+                                                    <DynamicDuoRainbowAura />
+                                                )}
 
-
-                                            {/* ROUND BADGE */}
-                                            <div
-                                                className="
-                                                    absolute left-4 top-4
-                                                    rounded-full
-                                                    border border-pink-400/30
-                                                    bg-black/70
-                                                    px-3 py-1.5
-                                                    text-[10px] font-black
-                                                    uppercase tracking-[0.2em]
-                                                    text-pink-200
-                                                    backdrop-blur-xl
-                                                "
-                                            >
-                                                Round {match.round}
-                                            </div>
-
-
-                                            {/* PRIVATE BADGE */}
-                                            <div
-                                                className={`
-                                                    absolute right-2 top-2 px-2 py-1 text-[7px]
-                                                    sm:right-4 sm:top-4 sm:px-3 sm:py-1.5 sm:text-[10px]
-                                                    rounded-full
-                                                    border
-                                                    px-3 py-1.5
-                                                    text-[10px] font-black
-                                                    uppercase tracking-[0.2em]
-                                                    backdrop-blur-xl
-
-                                                    ${
-                                                    bothRollsLocked
-                                                        ? `
-                                                            border-green-400/25
-                                                            bg-green-500/10
-                                                            text-green-300
-                                                        `
-                                                        : `
-                                                            border-purple-400/20
-                                                            bg-purple-500/10
-                                                            text-purple-200
-                                                        `
+                                                <div
+                                                    draggable={
+                                                        bothRollsLocked &&
+                                                        !pendingPosition &&
+                                                        !mySubmitted
                                                     }
-                                                `}
-                                            >
-                                                {bothRollsLocked
-                                                    ? "⚔ Revealed"
-                                                    : "🔒 Private"}
-                                            </div>
+                                                    onDragStart={
+                                                        handleDragStart
+                                                    }
+                                                    onDragEnd={
+                                                        handleDragEnd
+                                                    }
+                                                    className={`
+                                                        relative
+                                                        z-10
+                                                        h-[220px]
+                                                        sm:h-auto
+                                                        sm:min-h-[410px]
+                                                        overflow-hidden
+                                                        rounded-3xl
+                                                        border
+                                                        border-pink-500/30
+                                                        bg-black
+                                                        shadow-[0_0_30px_rgba(236,72,153,0.18)]
+                                                        transition
+                                        
+                                                        ${
+                                                        mySubmitted
+                                                            ? "cursor-not-allowed opacity-50"
+                                                            : pendingPosition
+                                                                ? "cursor-not-allowed opacity-40"
+                                                                : isDraggingCard
+                                                                    ? "cursor-grabbing scale-95 opacity-40"
+                                                                    : "cursor-grab active:cursor-grabbing"
+                                                        }
+                                                    `}
+                                                >
+                                                <img
+                                                    src={currentCharacter.imageUrl}
+                                                    alt={currentCharacter.name}
+                                                    draggable={false}
+                                                    className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_20%]"
+                                                />
+
+                                                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
 
 
-                                            <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-5">
+                                                {/* ROUND BADGE */}
+                                                <div
+                                                    className="
+                                                        absolute left-4 top-4
+                                                        rounded-full
+                                                        border border-pink-400/30
+                                                        bg-black/70
+                                                        px-3 py-1.5
+                                                        text-[10px] font-black
+                                                        uppercase tracking-[0.2em]
+                                                        text-pink-200
+                                                        backdrop-blur-xl
+                                                    "
+                                                >
+                                                    Round {match.round}
+                                                </div>
 
-                                                <p className="text-[7px] font-bold uppercase tracking-[0.1em] text-purple-300 sm:text-xs sm:tracking-widest">
+
+                                                {/* PRIVATE BADGE */}
+                                                <div
+                                                    className={`
+                                                        absolute right-2 top-2 px-2 py-1 text-[7px]
+                                                        sm:right-4 sm:top-4 sm:px-3 sm:py-1.5 sm:text-[10px]
+                                                        rounded-full
+                                                        border
+                                                        px-3 py-1.5
+                                                        text-[10px] font-black
+                                                        uppercase tracking-[0.2em]
+                                                        backdrop-blur-xl
+    
+                                                        ${
+                                                        bothRollsLocked
+                                                            ? `
+                                                                border-green-400/25
+                                                                bg-green-500/10
+                                                                text-green-300
+                                                            `
+                                                            : `
+                                                                border-purple-400/20
+                                                                bg-purple-500/10
+                                                                text-purple-200
+                                                            `
+                                                        }
+                                                    `}
+                                                >
                                                     {bothRollsLocked
-                                                        ? "Drag to Position"
-                                                        : myRollLocked
-                                                            ? "Waiting for Opponent"
-                                                            : "Reroll or Lock"}
-                                                </p>
-                                                <h3 className="mt-1 truncate text-base font-black text-white drop-shadow sm:mt-2 sm:text-3xl">
-                                                    {currentCharacter.name}
-                                                </h3>
+                                                        ? "⚔ Revealed"
+                                                        : "🔒 Private"}
+                                                </div>
 
-                                                <p className="truncate text-[9px] font-medium text-white/65 sm:text-base sm:text-white/75">
-                                                    {currentCharacter.anime}
-                                                </p>
+
+                                                <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-5">
+
+                                                    <p className="text-[7px] font-bold uppercase tracking-[0.1em] text-purple-300 sm:text-xs sm:tracking-widest">
+                                                        {bothRollsLocked
+                                                            ? "Drag to Position"
+                                                            : myRollLocked
+                                                                ? "Waiting for Opponent"
+                                                                : "Reroll or Lock"}
+                                                    </p>
+                                                    <h3 className="mt-1 truncate text-base font-black text-white drop-shadow sm:mt-2 sm:text-3xl">
+                                                        {currentCharacter.name}
+                                                    </h3>
+
+                                                    <p className="truncate text-[9px] font-medium text-white/65 sm:text-base sm:text-white/75">
+                                                        {currentCharacter.anime}
+                                                    </p>
+                                                </div>
                                             </div>
                                         </div>
                                     ) : mySubmitted ? (
@@ -3985,7 +4073,40 @@ export default function MultiplayerDraftPlayPage() {
                                                     </div>
                                                 )}
 
-                                                {pick?.hasSynergy && (
+                                                {pick?.hasDynamicDuo &&
+                                                    pick.dynamicDuoTier &&
+                                                    (pick.dynamicDuoBonus ?? 0) > 0 && (
+                                                        <p
+                                                            className="
+                                                                mt-1
+                                                                truncate
+                                                                text-[6px]
+                                                                font-black
+                                                                uppercase
+                                                                tracking-[0.06em]
+                                                                text-yellow-200
+                                                            "
+                                                        >
+                                                            ⚡ {pick.dynamicDuoTier} +{pick.dynamicDuoBonus}
+                                                        </p>
+                                                    )}
+
+                                                {pick?.hasSynergy &&
+                                                    !pick.hasDynamicDuo && (
+                                                        <div
+                                                            className="
+                                                                absolute
+                                                                bottom-0
+                                                                left-0
+                                                                right-0
+                                                                h-[2px]
+                                                                bg-pink-400
+                                                                shadow-[0_0_8px_rgba(244,114,182,0.8)]
+                                                            "
+                                                        />
+                                                    )}
+
+                                                {pick?.hasDynamicDuo && (
                                                     <div
                                                         className="
                                                             absolute
@@ -3993,8 +4114,8 @@ export default function MultiplayerDraftPlayPage() {
                                                             left-0
                                                             right-0
                                                             h-[2px]
-                                                            bg-pink-400
-                                                            shadow-[0_0_8px_rgba(244,114,182,0.8)]
+                                                            bg-yellow-300
+                                                            shadow-[0_0_10px_rgba(250,204,21,0.9)]
                                                         "
                                                     />
                                                 )}
@@ -4261,9 +4382,11 @@ export default function MultiplayerDraftPlayPage() {
                                                                 transition
                             
                                                                 ${
-                                                                pick.hasSynergy
-                                                                    ? "border-pink-300 shadow-[0_0_24px_rgba(244,114,182,0.55)]"
-                                                                    : "border-pink-500/30"
+                                                                pick.hasDynamicDuo
+                                                                    ? "border-yellow-300 shadow-[0_0_28px_rgba(250,204,21,0.5)]"
+                                                                    : pick.hasSynergy
+                                                                        ? "border-pink-300 shadow-[0_0_24px_rgba(244,114,182,0.55)]"
+                                                                        : "border-pink-500/30"
                                                                 }
                                                             `}
                                                         >
@@ -4284,11 +4407,30 @@ export default function MultiplayerDraftPlayPage() {
 
                                                             <div className="absolute bottom-0 left-0 right-0 p-4 text-left">
 
-                                                                {pick.hasSynergy && (
-                                                                    <p className="mb-2 text-xs font-black uppercase tracking-widest text-pink-300">
-                                                                        Series Link
-                                                                    </p>
-                                                                )}
+                                                                {pick.hasSynergy &&
+                                                                    !pick.hasDynamicDuo && (
+                                                                        <p className="mb-2 text-xs font-black uppercase tracking-widest text-pink-300">
+                                                                            Series Link
+                                                                        </p>
+                                                                    )}
+
+                                                                {pick.hasDynamicDuo &&
+                                                                    pick.dynamicDuoTier &&
+                                                                    (pick.dynamicDuoBonus ?? 0) > 0 && (
+                                                                        <p
+                                                                            className="
+                                                                                mb-2
+                                                                                text-xs
+                                                                                font-black
+                                                                                uppercase
+                                                                                tracking-widest
+                                                                                text-yellow-200
+                                                                                drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]
+                                                                            "
+                                                                        >
+                                                                            ⚡ {pick.dynamicDuoTier} Duo +{pick.dynamicDuoBonus}
+                                                                        </p>
+                                                                    )}
 
                                                                 <h3 className="text-xl font-black text-white drop-shadow">
                                                                     {
@@ -4312,9 +4454,9 @@ export default function MultiplayerDraftPlayPage() {
 
                                                                     <div className="text-right">
                                                                         <p className="text-xl font-black text-white">
-                                                                            {
-                                                                                pick.power
-                                                                            }
+                                                                            <RollingPower
+                                                                                value={pick.power}
+                                                                            />
                                                                         </p>
 
                                                                         <p className="text-[9px] font-black uppercase tracking-widest text-white/40">
@@ -4504,6 +4646,24 @@ export default function MultiplayerDraftPlayPage() {
                                                     }
                                                 </p>
 
+                                                {pick.hasDynamicDuo &&
+                                                    pick.dynamicDuoTier &&
+                                                    (pick.dynamicDuoBonus ?? 0) > 0 && (
+                                                        <p
+                                                            className="
+                                                                mt-0.5
+                                                                truncate
+                                                                text-[6px]
+                                                                font-black
+                                                                uppercase
+                                                                tracking-[0.05em]
+                                                                text-yellow-200
+                                                            "
+                                                        >
+                                                            ⚡ {pick.dynamicDuoTier} +{pick.dynamicDuoBonus}
+                                                        </p>
+                                                    )}
+
                                                 <div
                                                     className="
                                                         mt-1
@@ -4535,11 +4695,14 @@ export default function MultiplayerDraftPlayPage() {
                                                             text-white/60
                                                         "
                                                     >
-                                                        {pick.power}
+                                                        <RollingPower
+                                                            value={pick.power}
+                                                        />
                                                     </p>
                                                 </div>
 
-                                                {pick.hasSynergy && (
+                                                {pick.hasSynergy &&
+                                                    !pick.hasDynamicDuo && (
                                                     <div
                                                         className="
                                                             absolute
@@ -4548,6 +4711,19 @@ export default function MultiplayerDraftPlayPage() {
                                                             right-0
                                                             h-[2px]
                                                             bg-pink-400
+                                                        "
+                                                    />
+                                                )}
+                                                {pick.hasDynamicDuo && (
+                                                    <div
+                                                        className="
+                                                            absolute
+                                                            bottom-0
+                                                            left-0
+                                                            right-0
+                                                            h-[2px]
+                                                            bg-yellow-300
+                                                            shadow-[0_0_8px_rgba(250,204,21,0.8)]
                                                         "
                                                     />
                                                 )}
@@ -4730,9 +4906,9 @@ export default function MultiplayerDraftPlayPage() {
                                                         <div className="text-right">
 
                                                             <p className="text-lg font-black text-white">
-                                                                {
-                                                                    pick.power
-                                                                }
+                                                                <RollingPower
+                                                                    value={pick.power}
+                                                                />
                                                             </p>
 
                                                             <p className="text-[7px] font-black uppercase tracking-widest text-white/30">
@@ -4744,11 +4920,29 @@ export default function MultiplayerDraftPlayPage() {
                                                     </div>
 
 
-                                                    {pick.hasSynergy && (
-                                                        <p className="mt-2 text-[8px] font-black uppercase tracking-widest text-pink-300">
-                                                            ✦ Series Link
-                                                        </p>
-                                                    )}
+                                                    {pick.hasSynergy &&
+                                                        !pick.hasDynamicDuo && (
+                                                            <p className="mt-2 text-[8px] font-black uppercase tracking-widest text-pink-300">
+                                                                ✦ Series Link
+                                                            </p>
+                                                        )}
+
+                                                    {pick.hasDynamicDuo &&
+                                                        pick.dynamicDuoTier &&
+                                                        (pick.dynamicDuoBonus ?? 0) > 0 && (
+                                                            <p
+                                                                className="
+                                                                    mt-1
+                                                                    text-[8px]
+                                                                    font-black
+                                                                    uppercase
+                                                                    tracking-widest
+                                                                    text-yellow-200
+                                                                "
+                                                            >
+                                                                ⚡ {pick.dynamicDuoTier} Duo +{pick.dynamicDuoBonus}
+                                                            </p>
+                                                        )}
 
                                                 </div>
 

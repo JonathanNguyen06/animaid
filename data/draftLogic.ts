@@ -1,8 +1,8 @@
 import {
     AnyDraftPosition,
     CharacterStat,
-    DraftCharacter,
-    DraftPosition,
+    DraftCharacter, draftCharacters,
+    DraftPosition, DynamicDuoTier, dynamicDuoTierBonuses,
     FormulaPowerPosition, PowerPosition, powerPositions,
     WeightedPowerPosition
 } from "@/data/draftCharacters";
@@ -1609,8 +1609,118 @@ export function getRandomWildcardStats(): CharacterStat[] {
     return shuffled.slice(0, 3);
 }
 
+export type ActiveDynamicDuo = {
+    tier: DynamicDuoTier;
+    bonus: number;
+    partnerId: string;
 
-export function applySynergyBonuses(
+    revealImageUrl: string;
+};
+
+function setBestDynamicDuo(
+    bonuses: Map<
+        string,
+        ActiveDynamicDuo
+    >,
+    characterId: string,
+    duo: ActiveDynamicDuo
+) {
+    const existing =
+        bonuses.get(characterId);
+
+    if (
+        !existing ||
+        duo.bonus > existing.bonus
+    ) {
+        bonuses.set(
+            characterId,
+            duo
+        );
+    }
+}
+
+export function getDynamicDuoBonuses(
+    picks: DraftPick[]
+) {
+    const lineupIds =
+        new Set(
+            picks.map(
+                pick =>
+                    pick.character.id
+            )
+        );
+
+    const bonuses =
+        new Map<
+            string,
+            ActiveDynamicDuo
+        >();
+
+    for (
+        const character of
+        draftCharacters
+        ) {
+        for (
+            const duo of
+        character.dynamicDuos ??
+        []
+            ) {
+            if (
+                !lineupIds.has(
+                    character.id
+                ) ||
+                !lineupIds.has(
+                    duo.partnerId
+                )
+            ) {
+                continue;
+            }
+
+            const bonus =
+                dynamicDuoTierBonuses[
+                    duo.tier
+                    ];
+
+            setBestDynamicDuo(
+                bonuses,
+                character.id,
+                {
+                    tier:
+                    duo.tier,
+
+                    bonus,
+
+                    partnerId:
+                    duo.partnerId,
+
+                    revealImageUrl:
+                    duo.revealImageUrl,
+                }
+            );
+
+            setBestDynamicDuo(
+                bonuses,
+                duo.partnerId,
+                {
+                    tier:
+                    duo.tier,
+
+                    bonus,
+
+                    partnerId:
+                    character.id,
+
+                    revealImageUrl:
+                    duo.revealImageUrl,
+                }
+            );
+        }
+    }
+
+    return bonuses;
+}
+
+export function applyTeamBonuses(
     picks: DraftPick[]
 ) {
     const animeCounts =
@@ -1618,13 +1728,13 @@ export function applySynergyBonuses(
             Record<string, number>
         >(
             (counts, pick) => {
-                counts[
-                    pick.character.anime
-                    ] =
+                const anime =
+                    pick.character.anime;
+
+                counts[anime] =
                     (
-                        counts[
-                            pick.character.anime
-                            ] ?? 0
+                        counts[anime] ??
+                        0
                     ) + 1;
 
                 return counts;
@@ -1632,42 +1742,20 @@ export function applySynergyBonuses(
             {}
         );
 
+    const dynamicDuoBonuses =
+        getDynamicDuoBonuses(
+            picks
+        );
 
     return picks.map(
-        (pick) => {
+        pick => {
             const sameAnimeCount =
                 animeCounts[
                     pick.character.anime
                     ] ?? 1;
 
-
             const hasSynergy =
                 sameAnimeCount >= 2;
-
-
-            /*
-             * ULTRA OVERRIDE
-             *
-             * An Ultra pick is permanently
-             * U / 99 regardless of synergy.
-             */
-            if (
-                isUltraPick(
-                    pick.character,
-                    pick.position
-                )
-            ) {
-                return {
-                    ...pick,
-
-                    basePower: 99,
-                    power: 99,
-                    grade: "U",
-
-                    hasSynergy,
-                };
-            }
-
 
             const synergyBonus =
                 hasSynergy
@@ -1678,14 +1766,22 @@ export function applySynergyBonuses(
                     )
                     : 0;
 
+            const dynamicDuo =
+                dynamicDuoBonuses.get(
+                    pick.character.id
+                );
+
+            const dynamicDuoBonus =
+                dynamicDuo
+                    ?.bonus ?? 0;
 
             const power =
                 Math.min(
                     99,
                     pick.basePower +
-                    synergyBonus
+                    synergyBonus +
+                    dynamicDuoBonus
                 );
-
 
             return {
                 ...pick,
@@ -1693,13 +1789,39 @@ export function applySynergyBonuses(
                 power,
 
                 grade:
-                    getLetterGrade(
+                    getDraftPickGrade(
+                        pick.character,
+                        pick.position,
                         power
                     ),
 
                 hasSynergy,
+
+                hasDynamicDuo:
+                    !!dynamicDuo,
+
+                dynamicDuoBonus,
+
+                dynamicDuoTier:
+                    dynamicDuo
+                        ?.tier ??
+                    null,
+
+                dynamicDuoPartnerId:
+                    dynamicDuo
+                        ?.partnerId ??
+                    null,
             };
         }
+    );
+}
+
+
+export function applySynergyBonuses(
+    picks: DraftPick[]
+) {
+    return applyTeamBonuses(
+        picks
     );
 }
 
@@ -2548,4 +2670,119 @@ export function getDisruptionPreview(
             };
         }
     );
+}
+
+export function getDynamicDuoMatchForCharacter(
+    characterId: string,
+    lineupCharacterIds: string[]
+): ActiveDynamicDuo | null {
+    const lineupIds =
+        new Set(
+            lineupCharacterIds
+        );
+
+    const possibleMatches:
+        ActiveDynamicDuo[] = [];
+
+    for (
+        const owner of
+        draftCharacters
+        ) {
+        for (
+            const duo of
+        owner.dynamicDuos ??
+        []
+            ) {
+            const characterIsOwner =
+                owner.id ===
+                characterId;
+
+            const characterIsPartner =
+                duo.partnerId ===
+                characterId;
+
+            if (
+                !characterIsOwner &&
+                !characterIsPartner
+            ) {
+                continue;
+            }
+
+            const partnerId =
+                characterIsOwner
+                    ? duo.partnerId
+                    : owner.id;
+
+            if (
+                !lineupIds.has(
+                    partnerId
+                )
+            ) {
+                continue;
+            }
+
+            possibleMatches.push({
+                tier:
+                duo.tier,
+
+                bonus:
+                    dynamicDuoTierBonuses[
+                        duo.tier
+                        ],
+
+                partnerId,
+                revealImageUrl:
+                duo.revealImageUrl,
+            });
+        }
+    }
+
+    if (
+        possibleMatches.length ===
+        0
+    ) {
+        return null;
+    }
+
+    return possibleMatches.sort(
+        (a, b) =>
+            b.bonus -
+            a.bonus
+    )[0];
+}
+
+export function getDynamicDuoStyle(
+    tier: DynamicDuoTier
+) {
+    switch (tier) {
+        case "Linked":
+            return {
+                text:
+                    "text-cyan-200",
+                border:
+                    "border-cyan-300/30",
+                background:
+                    "bg-cyan-500/10",
+            };
+
+        case "Iconic":
+            return {
+                text:
+                    "text-fuchsia-200",
+                border:
+                    "border-fuchsia-300/30",
+                background:
+                    "bg-fuchsia-500/10",
+            };
+
+        case "Dynamic":
+            return {
+                text:
+                    "text-yellow-200",
+                border:
+                    "border-yellow-300/30",
+                background:
+                    "bg-yellow-500/10",
+            };
+    }
 }
