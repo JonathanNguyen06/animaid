@@ -7,6 +7,7 @@ import {HeartIcon} from "@heroicons/react/24/outline";
 import React from "react";
 import DraftChallengeWatcher from "@/app/components/DraftChallengeWatcher";
 import { Analytics } from '@vercel/analytics/next';
+import SiteActivityTracker from "@/app/components/SiteActivityTracker";
 
 const josefinSans = Josefin_Sans({
   variable: "--font-josefin",
