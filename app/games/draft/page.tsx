@@ -73,8 +73,8 @@ function getPositionIcon(position: AnyDraftPosition) {
 }
 
 const TEST_DUO_IDS = [
-    "riki-nendou",
-    "simon-gurren-lagann",
+    "",
+    "",
 ];
 
 function getRandomCharacter(
