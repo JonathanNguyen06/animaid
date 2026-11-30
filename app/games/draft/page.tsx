@@ -73,13 +73,34 @@ function getPositionIcon(position: AnyDraftPosition) {
 }
 
 const TEST_DUO_IDS = [
-    "",
-    "",
+    "riki-nendou",
+    "simon-gurren-lagann",
 ];
 
 function getRandomCharacter(
     usedIds: string[]
-) {
+): DraftCharacter {
+    const applyRandomImage = (
+        character: DraftCharacter
+    ): DraftCharacter => {
+        if (!character.imageUrls?.length) {
+            return character;
+        }
+
+        const randomImage =
+            character.imageUrls[
+                Math.floor(
+                    Math.random() *
+                    character.imageUrls.length
+                )
+                ];
+
+        return {
+            ...character,
+            imageUrl: randomImage,
+        };
+    };
+
     const testCharacterId =
         TEST_DUO_IDS[
             usedIds.length
@@ -94,7 +115,9 @@ function getRandomCharacter(
             );
 
         if (testCharacter) {
-            return testCharacter;
+            return applyRandomImage(
+                testCharacter
+            );
         }
     }
 
@@ -106,12 +129,15 @@ function getRandomCharacter(
                 )
         );
 
-    return available[
-        Math.floor(
-            Math.random() *
-            available.length
-        )
-        ];
+    const character =
+        available[
+            Math.floor(
+                Math.random() *
+                available.length
+            )
+            ];
+
+    return applyRandomImage(character);
 }
 
 function LegendaryPickReveal({

@@ -2786,3 +2786,13 @@ export function getDynamicDuoStyle(
             };
     }
 }
+
+export function getRandomCharacterImage(character: DraftCharacter) {
+    if (character.imageUrls?.length) {
+        return character.imageUrls[
+            Math.floor(Math.random() * character.imageUrls.length)
+            ];
+    }
+
+    return character.imageUrl;
+}
