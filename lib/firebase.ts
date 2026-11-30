@@ -2,8 +2,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import {
   getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
   signOut as firebaseSignOut,
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -49,13 +47,8 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 // Auth exports
 export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
 
 export const realtimeDb = getDatabase(app);
-
-export async function signInWithGoogle() {
-  return await signInWithPopup(auth, googleProvider);
-}
 
 export async function signOut() {
   return await firebaseSignOut(auth);

@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {ensureUserProfile, signInWithEmail, signInWithGoogle} from "@/lib/firebase";
+import {ensureUserProfile, signInWithEmail, } from "@/lib/firebase";
 import {EyeIcon, EyeSlashIcon} from "@heroicons/react/24/outline";
 
 export default function LoginPage() {
@@ -32,9 +32,6 @@ export default function LoginPage() {
             case "auth/network-request-failed":
                 return "Network error. Please check your connection and try again.";
 
-            case "auth/popup-closed-by-user":
-                return "Google sign-in was cancelled.";
-
             default:
                 return "Something went wrong. Please try again.";
         }
@@ -55,19 +52,6 @@ export default function LoginPage() {
     }
   };
 
-  const onGoogle = async () => {
-    setError(null);
-    setLoading(true);
-    try {
-      const cred = await signInWithGoogle();
-      await ensureUserProfile(cred.user);
-      router.push("/");
-    } catch (err: any) {
-        setError(getFriendlyAuthError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const showPassword = () => {
       setShowing(true);
@@ -170,15 +154,6 @@ export default function LoginPage() {
                     className="mt-2 w-full cursor-pointer rounded-2xl border border-pink-500/30 bg-pink-500/10 px-4 py-3 font-bold text-pink-100 backdrop-blur-xl transition hover:bg-pink-500/20 hover:shadow-[0_0_24px_rgba(236,72,153,0.18)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     {loading ? "Signing in..." : "Sign in"}
-                </button>
-
-                <button
-                    type="button"
-                    onClick={onGoogle}
-                    disabled={loading}
-                    className="w-full cursor-pointer rounded-2xl border border-white/15 bg-white/10 px-4 py-3 font-bold text-white backdrop-blur-xl transition hover:bg-white/15 hover:shadow-[0_0_24px_rgba(255,255,255,0.08)] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                    Continue with Google
                 </button>
             </form>
 
