@@ -4,33 +4,62 @@ import {
     initializeApp,
 } from "firebase-admin/app";
 
-import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
-import { getDatabase } from "firebase-admin/database";
+import {
+    getFirestore,
+} from "firebase-admin/firestore";
 
-const privateKey =
-    process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(
-        /\\n/g,
-        "\n"
+import {
+    getAuth,
+} from "firebase-admin/auth";
+
+function getFirebaseAdminApp() {
+    const existingApp =
+        getApps()[0];
+
+    if (existingApp) {
+        return existingApp;
+    }
+
+    const projectId =
+        process.env.FIREBASE_ADMIN_PROJECT_ID;
+
+    const clientEmail =
+        process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
+
+    const privateKey =
+        process.env.FIREBASE_ADMIN_PRIVATE_KEY
+            ?.replace(
+                /\\n/g,
+                "\n"
+            );
+
+    if (
+        !projectId ||
+        !clientEmail ||
+        !privateKey
+    ) {
+        throw new Error(
+            "Missing Firebase Admin environment variables."
+        );
+    }
+
+    return initializeApp({
+        credential: cert({
+            projectId,
+            clientEmail,
+            privateKey,
+        }),
+    });
+}
+
+export function getAdminDb() {
+    return getFirestore(
+        getFirebaseAdminApp()
     );
+}
 
-const adminApp =
-    getApps().length > 0
-        ? getApps()[0]
-        : initializeApp({
-            credential: cert({
-                projectId:
-                process.env.FIREBASE_ADMIN_PROJECT_ID,
-
-                clientEmail:
-                process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
-
-                privateKey,
-            }),
-
-            databaseURL:
-            process.env.FIREBASE_ADMIN_DATABASE_URL,
-        });
-
-export const adminAuth =
-    getAuth(adminApp);
+export function getAdminAuth() {
+    return getAuth(
+        getFirebaseAdminApp()
+    );
+}

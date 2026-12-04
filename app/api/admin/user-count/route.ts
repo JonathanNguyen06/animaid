@@ -1,31 +1,68 @@
-import { NextRequest, NextResponse } from "next/server";
-import { adminAuth } from "@/lib/firebaseAdmin";
+import {
+    NextRequest,
+    NextResponse,
+} from "next/server";
 
-export async function GET(request: NextRequest) {
+import {
+    getAdminAuth,
+} from "@/lib/firebaseAdmin";
+
+export async function GET(
+    request: NextRequest
+) {
     try {
         const authorization =
-            request.headers.get("authorization");
+            request.headers.get(
+                "authorization"
+            );
 
-        if (!authorization?.startsWith("Bearer ")) {
+        if (
+            !authorization?.startsWith(
+                "Bearer "
+            )
+        ) {
             return NextResponse.json(
-                { error: "Unauthorized" },
-                { status: 401 }
+                {
+                    error:
+                        "Unauthorized",
+                },
+                {
+                    status: 401,
+                }
             );
         }
 
         const token =
-            authorization.replace("Bearer ", "");
+            authorization.replace(
+                "Bearer ",
+                ""
+            );
+
+        /*
+         * Firebase Admin is initialized here,
+         * when the API endpoint is actually called,
+         * instead of when Next imports the module.
+         */
+        const adminAuth =
+            getAdminAuth();
 
         const decodedToken =
-            await adminAuth.verifyIdToken(token);
+            await adminAuth.verifyIdToken(
+                token
+            );
 
         if (
             decodedToken.uid !==
             process.env.ADMIN_UID
         ) {
             return NextResponse.json(
-                { error: "Forbidden" },
-                { status: 403 }
+                {
+                    error:
+                        "Forbidden",
+                },
+                {
+                    status: 403,
+                }
             );
         }
 
@@ -35,15 +72,27 @@ export async function GET(request: NextRequest) {
         let verifiedUsers = 0;
         let disabledUsers = 0;
 
-        let pageToken: string | undefined;
+        let pageToken:
+            | string
+            | undefined;
 
-        const now = Date.now();
+        const now =
+            Date.now();
 
         const oneDayAgo =
-            now - 24 * 60 * 60 * 1000;
+            now -
+            24 *
+            60 *
+            60 *
+            1000;
 
         const sevenDaysAgo =
-            now - 7 * 24 * 60 * 60 * 1000;
+            now -
+            7 *
+            24 *
+            60 *
+            60 *
+            1000;
 
         do {
             const result =
@@ -52,10 +101,14 @@ export async function GET(request: NextRequest) {
                     pageToken
                 );
 
-            for (const user of result.users) {
+            for (
+                const user of result.users
+                ) {
                 userCount++;
 
-                if (user.emailVerified) {
+                if (
+                    user.emailVerified
+                ) {
                     verifiedUsers++;
                 }
 
@@ -65,19 +118,27 @@ export async function GET(request: NextRequest) {
 
                 const createdAt =
                     new Date(
-                        user.metadata.creationTime
+                        user.metadata
+                            .creationTime
                     ).getTime();
 
-                if (createdAt >= oneDayAgo) {
+                if (
+                    createdAt >=
+                    oneDayAgo
+                ) {
                     newUsers24h++;
                 }
 
-                if (createdAt >= sevenDaysAgo) {
+                if (
+                    createdAt >=
+                    sevenDaysAgo
+                ) {
                     newUsers7d++;
                 }
             }
 
-            pageToken = result.pageToken;
+            pageToken =
+                result.pageToken;
         } while (pageToken);
 
         return NextResponse.json({
@@ -94,8 +155,13 @@ export async function GET(request: NextRequest) {
         );
 
         return NextResponse.json(
-            { error: "Failed to get user count" },
-            { status: 500 }
+            {
+                error:
+                    "Failed to get user count",
+            },
+            {
+                status: 500,
+            }
         );
     }
 }
