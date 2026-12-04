@@ -12,66 +12,14 @@ import type {
     DraftPick,
     DraftResult,
 } from "@/types/draft";
-import {draftPositions} from "@/data/draftLogic";
+import {draftPositions, getGradeStyle, getPositionIcon} from "@/data/draftLogic";
+import SPlusFlame from "@/app/components/SPlusFlame";
+import GradeEffectWrap from "@/app/components/GradeEffectWrap";
+import {RollingPower} from "@/app/components/RollingPower";
 
 type RevealPhase =
     | "lineup"
     | "final";
-
-const positionIcons: Record<DraftPosition, string> = {
-    Captain: "👑",
-    "Vice Captain": "⚔️",
-    Support: "💚",
-    Scout: "👁️",
-    Strategist: "🧠",
-    Assassin: "🗡️",
-    Ace: "🔥",
-    Vanguard: "🛡️",
-};
-
-function getPositionIcon(position: AnyDraftPosition) {
-    if (position in positionIcons) {
-        return positionIcons[position as DraftPosition];
-    }
-
-    return "⚡";
-}
-
-function getGradeStyle(grade: string) {
-    switch (grade) {
-        case "S+":
-            return {
-                border:
-                    "border-yellow-300/70 shadow-[0_0_32px_rgba(250,204,21,0.35)]",
-                grade:
-                    "text-yellow-300 drop-shadow-[0_0_18px_rgba(250,204,21,0.75)]",
-            };
-
-        case "S":
-            return {
-                border:
-                    "border-purple-400/70 shadow-[0_0_30px_rgba(168,85,247,0.35)]",
-                grade:
-                    "text-purple-300 drop-shadow-[0_0_18px_rgba(168,85,247,0.75)]",
-            };
-
-        case "A+":
-        case "A":
-            return {
-                border:
-                    "border-cyan-400/60 shadow-[0_0_24px_rgba(34,211,238,0.25)]",
-                grade:
-                    "text-cyan-300 drop-shadow-[0_0_14px_rgba(34,211,238,0.6)]",
-            };
-
-        default:
-            return {
-                border:
-                    "border-pink-500/30 shadow-[0_0_20px_rgba(236,72,153,0.15)]",
-                grade: "text-pink-300",
-            };
-    }
-}
 
 function getDynamicDuoBadgeStyle(
     tier: DynamicDuoTier
@@ -423,27 +371,22 @@ export default function DraftResultsPage() {
             <div className="relative z-10 mx-auto max-w-[1500px]">
 
                 {/* ================================================= */}
-                {/* MAIN RESULT HEADER */}
+                {/* COMPACT RESULT HEADER */}
                 {/* ================================================= */}
 
                 <section
                     className="
                         relative
-                        overflow-hidden
-                        rounded-[2.25rem]
+                        overflow-visible
+                        rounded-3xl
                         border
                         border-pink-500/20
                         bg-black/50
-                        px-5
-                        py-8
-                        text-center
-                        shadow-[0_0_50px_rgba(236,72,153,0.12)]
-                        backdrop-blur-2xl
+                        p-3
+                        shadow-[0_0_35px_rgba(236,72,153,0.10)]
+                        backdrop-blur-xl
 
-                        sm:px-8
-                        sm:py-10
-
-                        md:px-10
+                        sm:p-4
                     "
                 >
                     {/* TOP ACCENT */}
@@ -457,221 +400,228 @@ export default function DraftResultsPage() {
                             -translate-x-1/2
                             bg-gradient-to-r
                             from-transparent
-                            via-yellow-300/80
+                            via-yellow-300/70
                             to-transparent
                         "
                     />
 
-                    {/* GRADE GLOW */}
-                    <div
-                        className="
-                            pointer-events-none
-                            absolute
-                            left-1/2
-                            top-12
-                            h-56
-                            w-56
-                            -translate-x-1/2
-                            rounded-full
-                            bg-yellow-300/10
-                            blur-[80px]
-                        "
-                    />
-
-
-                    <div className="relative z-10">
-
-                        {/* EYEBROW */}
-                        <p
+                    {/* RESULT TITLE */}
+                    <div className="relative text-center">
+                        <h1
                             className="
-                                text-[9px]
+                                text-lg
                                 font-black
                                 uppercase
-                                tracking-[0.35em]
-                                text-pink-300/60
+                                tracking-[0.22em]
+                                text-white
+                                p-4
 
-                                sm:text-xs
-                                sm:tracking-[0.5em]
+                                sm:text-4xl
+                                sm:tracking-[0.28em]
                             "
                         >
                             Final Draft Report
-                        </p>
+                        </h1>
 
-
-                        {/* RECORD */}
                         {revealPhase === "final" &&
                             result.isNewHighScore && (
                                 <div
                                     className="
-                                        mx-auto
-                                        mt-4
-                                        w-fit
+                                        mt-2
+                                        inline-flex
                                         rounded-full
                                         border
-                                        border-yellow-300/40
+                                        border-yellow-300/35
                                         bg-yellow-300/10
-                                        px-4
-                                        py-1.5
-                                        text-[9px]
+                                        px-3
+                                        py-1
+                                        text-[7px]
                                         font-black
                                         uppercase
-                                        tracking-[0.18em]
+                                        tracking-[0.12em]
                                         text-yellow-300
-                                        shadow-[0_0_20px_rgba(250,204,21,0.2)]
+                                        shadow-[0_0_14px_rgba(250,204,21,0.15)]
 
-                                        sm:mt-5
-                                        sm:px-5
-                                        sm:py-2
-                                        sm:text-xs
-                                        sm:tracking-[0.25em]
+                                        sm:absolute
+                                        sm:right-0
+                                        sm:top-1/2
+                                        sm:mt-0
+                                        sm:-translate-y-1/2
+                                        sm:text-[9px]
                                     "
                                 >
-                                    ✨ New Personal Record
+                                    ✨ New Record
                                 </div>
                             )}
+                    </div>
 
+                    {/* SCORE STRIP */}
+                    <div
+                        className="
+                            mt-3
+                            grid
+                            grid-cols-3
+                            gap-2
+                        "
+                    >
+                        {/* GRADE */}
+                        <div
+                            className="
+                                flex
+                                min-h-[58px]
+                                flex-col
+                                items-center
+                                justify-center
+                                rounded-2xl
+                                border
+                                border-white/10
+                                bg-white/[0.04]
+                                m-3
 
-                        {/* MAIN GRADE */}
-                        <div className="mt-5 sm:mt-6">
+                                sm:min-h-[72px]
+                            "
+                        >
+                            <p
+                                className="
+                                    text-[7px]
+                                    font-black
+                                    uppercase
+                                    tracking-[0.18em]
+                                    text-white/35
 
-                            <h1
+                                    sm:text-[9px]
+                                "
+                            >
+                                Grade
+                            </p>
+
+                            <p
                                 className={`
-                                    text-7xl
+                                    mt-0.5
+                                    text-2xl
                                     font-black
                                     leading-none
-                                    transition-all
-                                    duration-500
                 
-                                    sm:text-8xl
+                                    sm:text-4xl
                 
                                     ${
-                                    revealPhase !== "final"
-                                        ? "text-white/20"
-                                        : result.grade ===
-                                        "Legendary"
-                                            ? `
-                                                text-yellow-300
-                                                drop-shadow-[0_0_35px_rgba(250,204,21,.8)]
-                                            `
-                                            : result.grade ===
-                                            "S"
+                                        revealPhase !== "final"
+                                            ? "text-white/20"
+                                            : result.grade === "Legendary"
                                                 ? `
-                                                    text-fuchsia-300
-                                                    drop-shadow-[0_0_30px_rgba(217,70,239,.8)]
+                                                    text-yellow-300
+                                                    drop-shadow-[0_0_18px_rgba(250,204,21,.7)]
                                                 `
-                                                : "text-white"
+                                                : result.grade === "S"
+                                                    ? `
+                                                        text-fuchsia-300
+                                                        drop-shadow-[0_0_16px_rgba(217,70,239,.7)]
+                                                    `
+                                                    : "text-white"
                                     }
                                 `}
                             >
                                 {revealPhase === "final"
                                     ? result.grade
                                     : "?"}
-                            </h1>
+                            </p>
+                        </div>
+
+                        {/* TEAM POWER */}
+                        <div
+                            className="
+                                flex
+                                min-h-[58px]
+                                flex-col
+                                items-center
+                                justify-center
+                                rounded-2xl
+                                border
+                                border-yellow-300/15
+                                bg-yellow-300/[0.04]
+                                m-3
+
+                                sm:min-h-[72px]
+                            "
+                        >
+                            <p
+                                className="
+                                    text-[7px]
+                                    font-black
+                                    uppercase
+                                    tracking-[0.16em]
+                                    text-white/35
+
+                                    sm:text-[9px]
+                                "
+                            >
+                                Team Power
+                            </p>
 
                             <p
                                 className="
-                                    mt-2
-                                    text-sm
-                                    font-black
-                                    uppercase
-                                    tracking-[0.35em]
-                                    text-white/55
-
-                                    sm:mt-3
-                                    sm:text-xl
-                                    sm:tracking-[0.4em]
-                                "
-                            >
-                                Draft
-                            </p>
-
-                        </div>
-
-
-                        {/* DIVIDER */}
-                        <div
-                            className="
-                                mx-auto
-                                mt-6
-                                h-px
-                                w-24
-                                bg-gradient-to-r
-                                from-transparent
-                                via-white/20
-                                to-transparent
-
-                                sm:mt-8
-                                sm:w-36
-                            "
-                        />
-
-
-                        {/* CORE STATS */}
-                        <div
-                            className="
-                                mx-auto
-                                mt-6
-                                grid
-                                max-w-xl
-                                grid-cols-2
-                                gap-3
-
-                                sm:mt-7
-                                sm:gap-4
-                            "
-                        >
-                            <div
-                                key={displayedTeamPower}
-                                className="
-                                    animate-[teamPowerImpact_450ms_cubic-bezier(.16,1,.3,1)]
-                                "
-                            >
-                                <ResultStat
-                                    label="Team Power"
-                                    value={
-                                        displayedTeamPower
-                                    }
-                                    highlight
-                                />
-                            </div>
-
-                            <ResultStat
-                                label="Average"
-                                value={
-                                    revealPhase === "final"
-                                        ? result.averagePower
-                                        : "?"
-                                }
-                            />
-                        </div>
-                    </div>
-                </section>
-
-                {/* Formation */}
-                <section className="mt-8">
-                    <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                        <div>
-                            <p className="text-[9px]
-                                    font-black
-                                    uppercase
-                                    tracking-[0.25em]
-                                    text-pink-300/60
-
-                                    sm:text-xs
-                                    sm:tracking-[0.35em]
-                                "
-                            >
-                                Final Formation
-                            </p>
-
-                            <h2 className="mt-1
+                                    mt-0.5
                                     text-2xl
                                     font-black
-                                    text-white
+                                    leading-none
+                                    text-yellow-300
+                                    drop-shadow-[0_0_12px_rgba(250,204,21,0.45)]
+
+                                    sm:text-4xl
                                 "
                             >
-                                Your Lineup
-                            </h2>
+                                <RollingPower
+                                    value={displayedTeamPower}
+                                />
+                            </p>
+                        </div>
+
+                        {/* AVERAGE */}
+                        <div
+                            className="
+                                flex
+                                min-h-[58px]
+                                flex-col
+                                items-center
+                                justify-center
+                                rounded-2xl
+                                border
+                                border-white/10
+                                bg-white/[0.04]
+                                m-3
+
+                                sm:min-h-[72px]
+                            "
+                        >
+                            <p
+                                className="
+                                    text-[7px]
+                                    font-black
+                                    uppercase
+                                    tracking-[0.18em]
+                                    text-white/35
+
+                                    sm:text-[9px]
+                                "
+                            >
+                                Average
+                            </p>
+
+                            <p
+                                className="
+                                    mt-0.5
+                                    text-2xl
+                                    font-black
+                                    leading-none
+                                    text-white
+
+                                    sm:text-4xl
+                                "
+                            >
+                                {revealPhase === "final"
+                                    ? result.averagePower
+                                    : "?"}
+                            </p>
                         </div>
                     </div>
 
@@ -683,11 +633,13 @@ export default function DraftResultsPage() {
                             sm:gap-3
                             lg:grid-cols-4
                             lg:gap-4
+                            mt-3
+                            mx-3
 
                             ${
-                            revealSkipped
-                                ? "skipped-solo-reveal"
-                                : ""
+                                revealSkipped
+                                    ? "skipped-solo-reveal"
+                                    : ""
                             }
                         `}
                     >
@@ -721,114 +673,135 @@ export default function DraftResultsPage() {
                                     "S+";
 
                                 const isElite =
-                                    displayedGrade ===
-                                    "S" ||
-                                    displayedGrade ===
-                                    "S+";
+                                    displayedGrade === "S" ||
+                                    displayedGrade === "S+" ||
+                                    displayedGrade === "U";
 
                                 return (
-                                    <article
-                                        key={
-                                            pick.position
-                                        }
-                                        className={`
-                                            solo-result-card
+                                    <GradeEffectWrap
+                                        key={pick.position}
+                                        grade={displayedGrade}
+                                        radius={24}
+                                        className="
                                             relative
-                                            min-h-[245px]
-                                            overflow-hidden
-                                            rounded-2xl
-                                            border-2
-                                            bg-black
-                                            text-left
-                                            transition
-                                            duration-300
-                                    
-                                            sm:min-h-[300px]
-                                            sm:rounded-3xl
-                                    
-                                            lg:min-h-[390px]
-                                    
-                                            ${style.border}
-                                        `}
-                                        style={{
-                                            animation:
-                                                "resultCardEnter 650ms ease-out both",
+                                            h-[140px]
+                                            w-full
 
-                                            animationDelay:
-                                                `${index * 80}ms`,
-                                        }}
+                                            sm:h-[250px]
+
+                                            lg:h-[390px]
+                                        "
                                     >
-                                        {isRevealed ? (
-                                            <div
-                                                className={`
-                                                    absolute inset-0
-                                                    ${
-                                                    isJustRevealed
-                                                        ? isElite
-                                                            ? "animate-[eliteCardReveal_950ms_cubic-bezier(.16,1,.3,1)_both]"
-                                                            : "animate-[draftCardReveal_700ms_cubic-bezier(.16,1,.3,1)_both]"
-                                                        : ""
+                                        <article
+                                            className={`
+                                                solo-result-card
+                                                relative
+                                                w-full
+                                                overflow-hidden
+                                                rounded-2xl
+                                                border-2
+                                                bg-black
+                                                text-left
+                                                transition
+                                                duration-300
+                                        
+                                                sm:rounded-3xl
+                                        
+                                                ${
+                                                isSPlus
+                                                    ? `
+                                                        h-full
+                                                    `
+                                                    : `
+                                                        min-h-[140px]
+                                                        sm:min-h-[250px]
+                                                        lg:min-h-[390px]
+                                                    `
                                                 }
-                                                `}
-                                            >
-                                                {/* Elite screen flash */}
-                                                {isJustRevealed &&
-                                                    isElite && (
-                                                        <div
-                                                            className={`
-                                                                pointer-events-none
-                                                                fixed inset-0
-                                                                z-[120]
-                                                                animate-[eliteScreenFlash_850ms_ease-out_forwards]
-                                                                ${
-                                                                isSPlus
-                                                                    ? "bg-yellow-200"
-                                                                    : "bg-purple-400"
-                                                            }
-                                                            `}
-                                                        />
-                                                    )}
 
-                                                {/* Card reveal effects */}
-                                                {isJustRevealed && (
-                                                    <>
-                                                        <div
-                                                            className={`
-                                                                pointer-events-none
-                                                                absolute inset-0
-                                                                z-40
-                                                                animate-[draftRevealFlash_650ms_ease-out_forwards]
-                                                                ${
-                                                                isElite
-                                                                    ? "bg-purple-300"
-                                                                    : "bg-pink-300"
-                                                            }
-                                                            `}
-                                                        />
+                                                ${
+                                                isSPlus
+                                                    ? "border-transparent !shadow-none !ring-0"
+                                                    : style.border
+                                                }
+                                                
+                                                ${
+                                                isElite
+                                                    ? "h-full"
+                                                    : `
+                                                        min-h-[140px]
+                                                        sm:min-h-[250px]
+                                                        lg:min-h-[390px]
+                                                    `
+                                                }
+                                                
+                                                ${
+                                                isElite
+                                                    ? "border-transparent !shadow-none !ring-0"
+                                                    : style.border
+                                                }
+                                            `}
+                                            style={{
+                                                animation:
+                                                    "resultCardEnter 650ms ease-out both",
 
-                                                        <div
-                                                            className={`
-                                                                pointer-events-none
-                                                                absolute
-                                                                left-1/2
-                                                                top-1/2
-                                                                z-30
-                                                                h-28
-                                                                w-28
-                                                                -translate-x-1/2
-                                                                -translate-y-1/2
-                                                                animate-[draftRevealRing_800ms_ease-out_forwards]
-                                                                rounded-full
-                                                                border-4
-                                                                ${
-                                                                isElite
-                                                                    ? "border-purple-300"
-                                                                    : "border-pink-400"
-                                                            }
-                                                            `}
-                                                        />
+                                                animationDelay:
+                                                    `${index * 80}ms`,
+                                            }}
+                                        >
+                                            {isRevealed ? (
+                                                <div
+                                                    className={`
+                                                        absolute
+                                                        inset-0
+                                                        overflow-hidden
+                                                        rounded-2xl
+                                                        sm:rounded-3xl
+                                                
+                                                        ${
+                                                            isJustRevealed
+                                                                ? isElite
+                                                                    ? "animate-[eliteCardReveal_950ms_ease-out_both]"
+                                                                    : "animate-[draftCardReveal_700ms_ease-out_both]"
+                                                                : ""
+                                                        }
+                                                    `}
+                                                >
+                                                    {/* Elite screen flash */}
+                                                    {isJustRevealed &&
+                                                        isElite && (
+                                                            <div
+                                                                className={`
+                                                                    pointer-events-none
+                                                                    fixed inset-0
+                                                                    z-[120]
+                                                                    animate-[eliteScreenFlash_850ms_ease-out_forwards]
+                                                                    ${
+                                                                    isSPlus
+                                                                        ? "bg-yellow-200"
+                                                                        : "bg-purple-400"
+                                                                }
+                                                                `}
+                                                            />
+                                                        )}
 
-                                                        {isElite && (
+                                                    {/* Card reveal effects */}
+                                                    {isJustRevealed && (
+                                                        <>
+                                                            <div
+                                                                className={`
+                                                                    pointer-events-none
+                                                                    absolute inset-0
+                                                                    z-40
+                                                                    animate-[draftRevealFlash_650ms_ease-out_forwards]
+                                                                    ${
+                                                                    isElite
+                                                                        ? "bg-purple-300"
+                                                                        : "bg-pink-300"
+                                                                }
+                                                                `}
+                                                            />
+
                                                             <div
                                                                 className={`
                                                                     pointer-events-none
@@ -836,301 +809,316 @@ export default function DraftResultsPage() {
                                                                     left-1/2
                                                                     top-1/2
                                                                     z-30
-                                                                    h-36
-                                                                    w-36
+                                                                    h-28
+                                                                    w-28
                                                                     -translate-x-1/2
                                                                     -translate-y-1/2
-                                                                    animate-[eliteRevealRing_1100ms_150ms_ease-out_forwards]
+                                                                    animate-[draftRevealRing_800ms_ease-out_forwards]
                                                                     rounded-full
                                                                     border-4
-                                                                    opacity-0
                                                                     ${
-                                                                    isSPlus
-                                                                        ? "border-yellow-200"
-                                                                        : "border-fuchsia-300"
+                                                                    isElite
+                                                                        ? "border-purple-300"
+                                                                        : "border-pink-400"
                                                                 }
                                                                 `}
                                                             />
-                                                        )}
 
-                                                        {isElite && (
-                                                            <div
-                                                                className={`
-                                                                    pointer-events-none
-                                                                    absolute
-                                                                    left-1/2
-                                                                    top-1/2
-                                                                    z-20
-                                                                    h-64
-                                                                    w-64
-                                                                    -translate-x-1/2
-                                                                    -translate-y-1/2
-                                                                    animate-[eliteGlowBurst_1s_ease-out_forwards]
-                                                                    rounded-full
-                                                                    blur-[55px]
-                                                                    ${
-                                                                    isSPlus
-                                                                        ? "bg-yellow-300/70"
-                                                                        : "bg-purple-500/60"
-                                                                }
-                                                                `}
-                                                            />
-                                                        )}
-
-                                                        {/* Particles */}
-                                                        <div className="pointer-events-none absolute inset-0 z-40">
-                                                            {Array.from(
-                                                                {
-                                                                    length: 12,
-                                                                }
-                                                            ).map(
-                                                                (
-                                                                    _,
-                                                                    particleIndex
-                                                                ) => (
-                                                                    <span
-                                                                        key={
-                                                                            particleIndex
-                                                                        }
-                                                                        className="
-                                                                            absolute
-                                                                            left-1/2
-                                                                            top-1/2
-                                                                            h-2
-                                                                            w-2
-                                                                            animate-[draftRevealParticle_800ms_ease-out_forwards]
-                                                                            rounded-full
-                                                                            bg-pink-300
-                                                                            shadow-[0_0_12px_rgba(244,114,182,1)]
-                                                                        "
-                                                                        style={
-                                                                            {
-                                                                                "--particle-angle":
-                                                                                    `${particleIndex * 30}deg`,
-
-                                                                                animationDelay:
-                                                                                    `${particleIndex * 18}ms`,
-                                                                            } as React.CSSProperties
-                                                                        }
-                                                                    />
-                                                                )
+                                                            {isElite && !isSPlus && (
+                                                                <div
+                                                                    className="
+                                                                        pointer-events-none
+                                                                        absolute
+                                                                        left-1/2
+                                                                        top-1/2
+                                                                        z-30
+                                                                        h-36
+                                                                        w-36
+                                                                        -translate-x-1/2
+                                                                        -translate-y-1/2
+                                                                        animate-[eliteRevealRing_1100ms_150ms_ease-out_forwards]
+                                                                        rounded-full
+                                                                        border-4
+                                                                        border-fuchsia-300
+                                                                        opacity-0
+                                                                    "
+                                                                />
                                                             )}
+
+                                                            {isElite && !isSPlus && (
+                                                                <div
+                                                                    className="
+                                                                        pointer-events-none
+                                                                        absolute
+                                                                        left-1/2
+                                                                        top-1/2
+                                                                        z-20
+                                                                        h-64
+                                                                        w-64
+                                                                        -translate-x-1/2
+                                                                        -translate-y-1/2
+                                                                        animate-[eliteGlowBurst_1s_ease-out_forwards]
+                                                                        rounded-full
+                                                                        bg-purple-500/60
+                                                                        blur-[55px]
+                                                                    "
+                                                                />
+                                                            )}
+
+                                                            {/* Particles */}
+                                                            <div className="pointer-events-none absolute inset-0 z-40">
+                                                                {Array.from(
+                                                                    {
+                                                                        length: 12,
+                                                                    }
+                                                                ).map(
+                                                                    (
+                                                                        _,
+                                                                        particleIndex
+                                                                    ) => (
+                                                                        <span
+                                                                            key={
+                                                                                particleIndex
+                                                                            }
+                                                                            className="
+                                                                                absolute
+                                                                                left-1/2
+                                                                                top-1/2
+                                                                                h-2
+                                                                                w-2
+                                                                                animate-[draftRevealParticle_800ms_ease-out_forwards]
+                                                                                rounded-full
+                                                                                bg-pink-300
+                                                                                shadow-[0_0_12px_rgba(244,114,182,1)]
+                                                                            "
+                                                                            style={
+                                                                                {
+                                                                                    "--particle-angle":
+                                                                                        `${particleIndex * 30}deg`,
+
+                                                                                    animationDelay:
+                                                                                        `${particleIndex * 18}ms`,
+                                                                                } as React.CSSProperties
+                                                                            }
+                                                                        />
+                                                                    )
+                                                                )}
+                                                            </div>
+
+                                                            {/* Shine */}
+                                                            <div className="pointer-events-none absolute inset-y-0 -left-1/2 z-30 w-1/3 animate-[draftRevealShine_850ms_100ms_ease-out_forwards] skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/80 to-transparent" />
+                                                        </>
+                                                    )}
+
+                                                    <img
+                                                        src={
+                                                            pick
+                                                                .character
+                                                                .imageUrl
+                                                        }
+                                                        alt={
+                                                            pick
+                                                                .character
+                                                                .name
+                                                        }
+                                                        draggable={
+                                                            false
+                                                        }
+                                                        className="
+                                                            absolute inset-0
+                                                            h-full w-full
+                                                            object-cover
+                                                            object-[50%_20%]
+                                                            transition
+                                                            duration-700
+                                                            group-hover:scale-105
+                                                        "
+                                                    />
+
+                                                    <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent" />
+
+                                                    {/* Badges */}
+                                                    <div className="absolute inset-x-0 top-0 flex items-start justify-between p-2 sm:p-4">
+                                                        <span
+                                                            className={`
+                                                                rounded-full
+                                                                border
+                                                                border-white/10
+                                                                bg-black/45
+                                                                px-2
+                                                                py-1
+                                                                text-[9px]
+                                                                
+                                                                sm:px-3
+                                                                sm:py-1.5
+                                                                sm:text-xs
+                                                                font-black
+                                                                uppercase
+                                                                tracking-wider
+                                                                text-white
+                                                                backdrop-blur-md
+                                                                ${
+                                                                isJustRevealed
+                                                                    ? "animate-[draftBadgeDrop_550ms_180ms_cubic-bezier(.16,1,.3,1)_both]"
+                                                                    : ""
+                                                            }
+                                                            `}
+                                                        >
+                                                            {getPositionIcon(
+                                                                pick.position
+                                                            )}{" "}
+                                                            {
+                                                                pick.position
+                                                            }
+                                                        </span>
+
+                                                        {pick.hasDynamicDuo &&
+                                                        pick.dynamicDuoTier &&
+                                                        (pick.dynamicDuoBonus ?? 0) > 0 ? (
+                                                            <span
+                                                                className={`
+                                                                    animate-[draftBadgeDrop_550ms_250ms_cubic-bezier(.16,1,.3,1)_both]
+                                                                    rounded-full
+                                                                    border
+                                                                    px-3
+                                                                    py-1.5
+                                                                    text-[10px]
+                                                                    font-black
+                                                                    uppercase
+                                                                    tracking-widest
+                                                                    backdrop-blur-md
+                                                        
+                                                                    ${getDynamicDuoBadgeStyle(
+                                                                        pick.dynamicDuoTier
+                                                                    )}
+                                                                `}
+                                                            >
+                                                                ⚡ {pick.dynamicDuoTier} +{pick.dynamicDuoBonus}
+                                                            </span>
+                                                        ) : pick.hasSynergy ? (
+                                                            <span className="animate-[draftBadgeDrop_550ms_250ms_cubic-bezier(.16,1,.3,1)_both] rounded-full border border-pink-300/20 bg-pink-500/20 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-pink-200 backdrop-blur-md">
+                                                                Series Link
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
+
+                                                    {/* Character info */}
+                                                    <div
+                                                        className="
+                                                            absolute
+                                                            bottom-0
+                                                            left-0
+                                                            right-0
+                                                            p-2
+
+                                                            sm:p-4
+                                                            lg:p-5
+                                                        "
+                                                    >
+                                                        <div
+                                                            className={
+                                                                isJustRevealed
+                                                                    ? "animate-[draftInfoRise_600ms_220ms_cubic-bezier(.16,1,.3,1)_both]"
+                                                                    : ""
+                                                            }
+                                                        >
+                                                            <h3
+                                                                className="
+                                                                    line-clamp-1
+                                                                    text-xs
+                                                                    font-black
+                                                                    leading-tight
+                                                                    text-white
+
+                                                                    sm:line-clamp-2
+                                                                    sm:text-lg
+                                                                    lg:text-xl
+                                                                "
+                                                            >
+                                                                {pick.character.name}
+                                                            </h3>
+
+                                                            <p
+                                                                className="
+                                                                    mt-0.5
+                                                                    truncate
+                                                                    text-[8px]
+                                                                    font-semibold
+                                                                    leading-none
+                                                                    text-white/45
+
+                                                                    sm:text-xs
+                                                                "
+                                                            >
+                                                                {pick.character.anime}
+                                                            </p>
                                                         </div>
 
-                                                        {/* Shine */}
-                                                        <div className="pointer-events-none absolute inset-y-0 -left-1/2 z-30 w-1/3 animate-[draftRevealShine_850ms_100ms_ease-out_forwards] skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/80 to-transparent" />
-                                                    </>
-                                                )}
+                                                        <div className="mt-1 flex items-end justify-between">
+                                                            <span
+                                                                className={`
+                                                                    inline-block
+                                                                    px-1
+                                                                    pb-0.5
+                                                        
+                                                                    text-2xl
+                                                                    sm:text-4xl
+                                                                    lg:text-5xl
+                                                        
+                                                                    font-black
+                                                                    italic
+                                                                    leading-none
+                                                        
+                                                                    ${style.grade}
+                                                        
+                                                                    ${
+                                                                        isJustRevealed
+                                                                            ? isElite
+                                                                                ? "animate-[eliteGradeReveal_700ms_250ms_ease-out_both]"
+                                                                                : "animate-[draftGradeReveal_550ms_250ms_ease-out_both]"
+                                                                            : ""
+                                                                    }
+                                                                `}
+                                                            >
+                                                                {displayedGrade}
+                                                            </span>
 
-                                                <img
-                                                    src={
-                                                        pick
-                                                            .character
-                                                            .imageUrl
-                                                    }
-                                                    alt={
-                                                        pick
-                                                            .character
-                                                            .name
-                                                    }
-                                                    draggable={
-                                                        false
-                                                    }
-                                                    className="
-                                                        absolute inset-0
-                                                        h-full w-full
-                                                        object-cover
-                                                        object-[50%_20%]
-                                                        transition
-                                                        duration-700
-                                                        group-hover:scale-105
-                                                    "
-                                                />
+                                                            <div className="text-right">
+                                                                <p className="text-xl font-black leading-none text-white sm:text-3xl">
+                                                                    {displayedPower}
+                                                                </p>
 
-                                                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent" />
+                                                                <p className="mt-0.5 text-[7px] font-black uppercase tracking-widest text-white/35 sm:text-[10px]">
+                                                                    Power
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-black via-purple-950/40 to-black">
+                                                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(236,72,153,0.08),transparent_60%)]" />
 
-                                                {/* Badges */}
-                                                <div className="absolute inset-x-0 top-0 flex items-start justify-between p-4">
-                                                    <span
-                                                        className={`
-                                                            rounded-full
-                                                            border
-                                                            border-white/10
-                                                            bg-black/45
-                                                            px-3
-                                                            py-1.5
-                                                            text-xs
-                                                            font-black
-                                                            uppercase
-                                                            tracking-wider
-                                                            text-white
-                                                            backdrop-blur-md
-                                                            ${
-                                                            isJustRevealed
-                                                                ? "animate-[draftBadgeDrop_550ms_180ms_cubic-bezier(.16,1,.3,1)_both]"
-                                                                : ""
-                                                        }
-                                                        `}
-                                                    >
+                                                    <p className="relative text-4xl text-pink-300/25">
                                                         {getPositionIcon(
                                                             pick.position
-                                                        )}{" "}
+                                                        )}
+                                                    </p>
+
+                                                    <p className="relative mt-4 text-xs font-black uppercase tracking-[0.25em] text-white/25">
                                                         {
                                                             pick.position
                                                         }
-                                                    </span>
+                                                    </p>
 
-                                                    {pick.hasDynamicDuo &&
-                                                    pick.dynamicDuoTier &&
-                                                    (pick.dynamicDuoBonus ?? 0) > 0 ? (
-                                                        <span
-                                                            className={`
-                                                                animate-[draftBadgeDrop_550ms_250ms_cubic-bezier(.16,1,.3,1)_both]
-                                                                rounded-full
-                                                                border
-                                                                px-3
-                                                                py-1.5
-                                                                text-[10px]
-                                                                font-black
-                                                                uppercase
-                                                                tracking-widest
-                                                                backdrop-blur-md
-                                                    
-                                                                ${getDynamicDuoBadgeStyle(
-                                                                    pick.dynamicDuoTier
-                                                                )}
-                                                            `}
-                                                        >
-                                                            ⚡ {pick.dynamicDuoTier} +{pick.dynamicDuoBonus}
-                                                        </span>
-                                                    ) : pick.hasSynergy ? (
-                                                        <span className="animate-[draftBadgeDrop_550ms_250ms_cubic-bezier(.16,1,.3,1)_both] rounded-full border border-pink-300/20 bg-pink-500/20 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-pink-200 backdrop-blur-md">
-                                                            Series Link
-                                                        </span>
-                                                    ) : null}
+                                                    <p className="relative mt-2 text-[10px] font-bold uppercase tracking-widest text-white/15">
+                                                        Awaiting
+                                                        Reveal
+                                                    </p>
                                                 </div>
-
-                                                {/* Character info */}
-                                                <div className="
-                                                        absolute
-                                                        bottom-0
-                                                        left-0
-                                                        right-0
-                                                        p-3
-                                                        sm:p-4
-                                                        lg:p-5
-                                                    "
-                                                >
-                                                    <div
-                                                        className={
-                                                            isJustRevealed
-                                                                ? "animate-[draftInfoRise_600ms_220ms_cubic-bezier(.16,1,.3,1)_both]"
-                                                                : ""
-                                                        }
-                                                    >
-                                                        <h3
-                                                            className="
-                                                                line-clamp-2
-                                                                text-sm
-                                                                font-black
-                                                                leading-tight
-                                                                text-white
-
-                                                                sm:text-lg
-                                                                lg:text-xl
-                                                            "
-                                                        >
-                                                            {
-                                                                pick
-                                                                    .character
-                                                                    .name
-                                                            }
-                                                        </h3>
-
-                                                        <p
-                                                            className="
-                                                                mt-0.5
-                                                                truncate
-                                                                text-[9px]
-                                                                font-semibold
-                                                                text-white/45
-
-                                                                sm:text-xs
-                                                            "
-                                                        >
-                                                            {pick.character.anime}
-                                                        </p>
-                                                    </div>
-
-                                                    <div className="mt-1 flex items-end justify-between">
-                                                        <span
-                                                            className={`
-                                                                text-3xl
-                                                                sm:text-4xl
-                                                                lg:text-5xl
-                                                                font-black
-                                                                italic
-                                                                ${style.grade}
-                                                                ${
-                                                                isJustRevealed
-                                                                    ? isElite
-                                                                        ? "animate-[eliteGradeSlam_900ms_300ms_cubic-bezier(.16,1,.3,1)_both]"
-                                                                        : "animate-[draftGradeSlam_700ms_320ms_cubic-bezier(.16,1,.3,1)_both]"
-                                                                    : ""
-                                                            }
-                                                            `}
-                                                        >
-                                                            {
-                                                                displayedGrade
-                                                            }
-                                                        </span>
-
-                                                        <div
-                                                            className={`
-                                                                text-right
-                                                                ${
-                                                                isJustRevealed
-                                                                    ? "animate-[draftPowerSlam_650ms_380ms_cubic-bezier(.16,1,.3,1)_both]"
-                                                                    : ""
-                                                            }
-                                                            `}
-                                                        >
-                                                            <p className="text-3xl font-black text-white">
-                                                                {
-                                                                    displayedPower
-                                                                }
-                                                            </p>
-
-                                                            <p className="text-[10px] font-black uppercase tracking-widest text-white/35">
-                                                                Power
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ) : (
-                                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-black via-purple-950/40 to-black">
-                                                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(236,72,153,0.08),transparent_60%)]" />
-
-                                                <p className="relative text-4xl text-pink-300/25">
-                                                    {getPositionIcon(
-                                                        pick.position
-                                                    )}
-                                                </p>
-
-                                                <p className="relative mt-4 text-xs font-black uppercase tracking-[0.25em] text-white/25">
-                                                    {
-                                                        pick.position
-                                                    }
-                                                </p>
-
-                                                <p className="relative mt-2 text-[10px] font-bold uppercase tracking-widest text-white/15">
-                                                    Awaiting
-                                                    Reveal
-                                                </p>
-                                            </div>
-                                        )}
-                                    </article>
+                                            )}
+                                        </article>
+                                    </GradeEffectWrap>
                                 );
                             }
                         )}
@@ -1271,16 +1259,12 @@ export default function DraftResultsPage() {
                 @keyframes resultCardEnter {
                     from {
                         opacity: 0;
-                        transform:
-                            translateY(30px)
-                            scale(0.96);
+                        transform: translateY(18px);
                     }
-
+                
                     to {
                         opacity: 1;
-                        transform:
-                            translateY(0)
-                            scale(1);
+                        transform: translateY(0);
                     }
                 }
 
@@ -1303,44 +1287,62 @@ export default function DraftResultsPage() {
                 @keyframes draftCardReveal {
                     0% {
                         opacity: 0;
-                        transform:
-                            perspective(900px)
-                            scale(0.72)
-                            rotateY(18deg)
-                            translateY(35px);
                         filter:
-                            brightness(2)
-                            blur(5px);
+                            brightness(1.8)
+                            blur(6px);
                     }
-
+                
                     35% {
                         opacity: 1;
-                        transform:
-                            perspective(900px)
-                            scale(1.07)
-                            rotateY(-3deg)
-                            translateY(-5px);
                         filter:
-                            brightness(1.4)
+                            brightness(1.35)
                             blur(0);
                     }
-
-                    65% {
-                        transform:
-                            perspective(900px)
-                            scale(0.98)
-                            rotateY(1deg)
-                            translateY(0);
-                    }
-
+                
                     100% {
                         opacity: 1;
-                        transform:
-                            perspective(900px)
-                            scale(1)
-                            rotateY(0deg)
-                            translateY(0);
-                        filter: brightness(1);
+                        filter:
+                            brightness(1);
+                    }
+                }
+                
+                @keyframes draftGradeReveal {
+                    0% {
+                        opacity: 0;
+                        filter: blur(5px) brightness(1.8);
+                    }
+                
+                    45% {
+                        opacity: 1;
+                        filter: blur(0) brightness(1.3);
+                    }
+                
+                    100% {
+                        opacity: 1;
+                        filter: blur(0) brightness(1);
+                    }
+                }
+                
+                @keyframes eliteGradeReveal {
+                    0% {
+                        opacity: 0;
+                        filter:
+                            blur(7px)
+                            brightness(2.4);
+                    }
+                
+                    35% {
+                        opacity: 1;
+                        filter:
+                            blur(0)
+                            brightness(1.6);
+                    }
+                
+                    100% {
+                        opacity: 1;
+                        filter:
+                            blur(0)
+                            brightness(1);
                     }
                 }
 
@@ -1464,126 +1466,37 @@ export default function DraftResultsPage() {
                     }
                 }
 
-                @keyframes draftGradeSlam {
-                    0% {
-                        opacity: 0;
-                        transform:
-                            translateX(-30px)
-                            scale(2.4)
-                            rotate(-12deg);
-                    }
-
-                    55% {
-                        opacity: 1;
-                        transform:
-                            translateX(4px)
-                            scale(0.92)
-                            rotate(-3deg);
-                    }
-
-                    75% {
-                        transform:
-                            translateX(0)
-                            scale(1.08)
-                            rotate(-3deg);
-                    }
-
-                    100% {
-                        opacity: 1;
-                        transform:
-                            translateX(0)
-                            scale(1)
-                            rotate(0);
-                    }
-                }
-
-                @keyframes draftPowerSlam {
-                    0% {
-                        opacity: 0;
-                        transform:
-                            translateX(25px)
-                            scale(1.8);
-                    }
-
-                    60% {
-                        opacity: 1;
-                        transform:
-                            translateX(-3px)
-                            scale(0.95);
-                    }
-
-                    100% {
-                        opacity: 1;
-                        transform:
-                            translateX(0)
-                            scale(1);
-                    }
-                }
-
-                @keyframes teamPowerImpact {
-                    0% {
-                        transform: scale(0.92);
-                        filter: brightness(1);
-                    }
-
-                    45% {
-                        transform: scale(1.08);
-                        filter: brightness(1.7);
-                    }
-
-                    100% {
-                        transform: scale(1);
-                        filter: brightness(1);
-                    }
-                }
+               
 
                 @keyframes eliteCardReveal {
                     0% {
                         opacity: 0;
-                        transform:
-                            perspective(1000px)
-                            scale(0.45)
-                            rotateY(30deg)
-                            translateY(55px);
                         filter:
                             brightness(3)
-                            blur(8px);
+                            blur(8px)
+                            saturate(1.4);
                     }
-
-                    30% {
+                
+                    22% {
                         opacity: 1;
-                        transform:
-                            perspective(1000px)
-                            scale(1.14)
-                            rotateY(-6deg)
-                            translateY(-10px);
                         filter:
-                            brightness(1.9)
-                            blur(0);
+                            brightness(1.8)
+                            blur(0)
+                            saturate(1.2);
                     }
-
+                
                     55% {
-                        transform:
-                            perspective(1000px)
-                            scale(0.96)
-                            rotateY(2deg);
+                        filter:
+                            brightness(1.25)
+                            saturate(1.1);
                     }
-
-                    75% {
-                        transform:
-                            perspective(1000px)
-                            scale(1.04)
-                            rotateY(0deg);
-                    }
-
+                
                     100% {
                         opacity: 1;
-                        transform:
-                            perspective(1000px)
-                            scale(1)
-                            rotateY(0deg)
-                            translateY(0);
-                        filter: brightness(1);
+                        filter:
+                            brightness(1)
+                            blur(0)
+                            saturate(1);
                     }
                 }
 
@@ -1648,49 +1561,7 @@ export default function DraftResultsPage() {
                     }
                 }
 
-                @keyframes eliteGradeSlam {
-                    0% {
-                        opacity: 0;
-                        transform:
-                            scale(5)
-                            rotate(-20deg);
-                        filter: blur(8px);
-                    }
-
-                    45% {
-                        opacity: 1;
-                        transform:
-                            scale(0.8)
-                            rotate(-5deg);
-                        filter: blur(0);
-                    }
-
-                    60% {
-                        transform:
-                            scale(1.25)
-                            rotate(-3deg);
-                    }
-
-                    78% {
-                        transform:
-                            scale(0.96);
-                    }
-
-                    100% {
-                        opacity: 1;
-                        transform:
-                            scale(1)
-                            rotate(0);
-                    }
-                    
-                    .skipped-solo-reveal *,
-                    .skipped-solo-reveal *::before,
-                    .skipped-solo-reveal *::after {
-                        animation: none !important;
-                        animation-delay: 0ms !important;
-                        transition-duration: 0ms !important;
-                    }
-                }
+               
             `}</style>
         </main>
     );

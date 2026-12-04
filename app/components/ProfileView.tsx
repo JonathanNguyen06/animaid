@@ -26,8 +26,14 @@ import {
 
 import AddFriendButton from "@/app/components/AddFriendButton";
 import ChallengeFriendButton from "@/app/components/ChallengeFriendButton";
-import {DraftPosition} from "@/data/draftCharacters";
-import {draftPositions} from "@/data/draftLogic";
+import {
+    draftPositions,
+    getGradeStyle,
+    getPositionIcon,
+} from "@/data/draftLogic";
+
+import SPlusFlame from "@/app/components/SPlusFlame";
+import GradeEffectWrap from "@/app/components/GradeEffectWrap";
 
 
 type UserProfile = {
@@ -41,19 +47,6 @@ type UserProfile = {
 
 type Props = {
     profileUid: string;
-};
-
-
-const positionIcons:
-    Record<DraftPosition, string> = {
-    Captain: "👑",
-    "Vice Captain": "⚔️",
-    Support: "💚",
-    Scout: "👁️",
-    Strategist: "🧠",
-    Assassin: "🗡️",
-    Ace: "🔥",
-    Vanguard: "🛡️",
 };
 
 
@@ -1163,210 +1156,247 @@ function ProfileStat({
 function DraftCard({
                        pick,
                    }: {
-    pick:
-        DraftHighScore["lineup"][number];
+    pick: DraftHighScore["lineup"][number];
 }) {
+    const style =
+        getGradeStyle(pick.grade);
+
+    const isSPlus =
+        pick.grade === "S+";
+
+    const hasAnimatedWrap =
+        pick.grade === "S" ||
+        pick.grade === "S+";
+
     return (
-        <div
-            className={`
-                group
+        <GradeEffectWrap
+            grade={pick.grade}
+            radius={24}
+            className="
                 relative
-                min-h-[360px]
-                overflow-hidden
-                rounded-3xl
-                border
-                bg-black
-                transition-all
-                duration-300
-                hover:-translate-y-1
-        
-                ${
-                pick.grade === "U"
-                    ? `
-                    border-yellow-200/70
-                    shadow-[0_0_24px_rgba(250,204,21,0.3),0_0_50px_rgba(245,158,11,0.12)]
-                    hover:border-yellow-100
-                    hover:shadow-[0_0_32px_rgba(250,204,21,0.45),0_0_60px_rgba(245,158,11,0.18)]
-                    `
-                    : `
-                    border-yellow-400/20
-                    shadow-[0_0_20px_rgba(250,204,21,0.08)]
-                    hover:border-yellow-300/45
-                    hover:shadow-[0_0_28px_rgba(250,204,21,0.16)]
-                    `
-                }
-            `}
+                h-[360px]
+                w-full
+            "
         >
+            <div
+                className={`
+                    group
+                    relative
+                    w-full
+                    overflow-hidden
+                    rounded-3xl
+                    border-2
+                    bg-black
+                    transition-all
+                    duration-300
 
-            {/* IMAGE */}
+                    ${
+                    isSPlus
+                        ? `
+                                h-full
+                                border-transparent
+                                !shadow-none
+                                !ring-0
+                            `
+                        : `
+                                min-h-[360px]
+                                ${style.border}
+                            `
+                    }
+                    ${
+                    hasAnimatedWrap
+                        ? `
+                            h-full
+                            border-transparent
+                            !shadow-none
+                            !ring-0
+                        `
+                        : `
+                            min-h-[360px]
+                            ${style.border}
+                        `
+                    }
+                `}
+            >
+                {/* IMAGE */}
+                {pick.character.imageUrl ? (
+                    <img
+                        src={
+                            pick.character.imageUrl
+                        }
+                        alt={
+                            pick.character.name
+                        }
+                        draggable={false}
+                        className="
+                            pointer-events-none
+                            absolute
+                            inset-0
+                            h-full
+                            w-full
+                            object-cover
+                            object-[50%_20%]
+                            transition-transform
+                            duration-500
+                            group-hover:scale-[1.03]
+                        "
+                    />
+                ) : (
+                    <div
+                        className="
+                            absolute
+                            inset-0
+                            flex
+                            items-center
+                            justify-center
+                            bg-gradient-to-br
+                            from-purple-950
+                            via-black
+                            to-pink-950
+                        "
+                    >
+                        <span className="text-5xl opacity-25">
+                            ?
+                        </span>
+                    </div>
+                )}
 
-            {pick.character.imageUrl ? (
-                <img
-                    src={
-                        pick.character.imageUrl
-                    }
-                    alt={
-                        pick.character.name
-                    }
-                    draggable={
-                        false
-                    }
-                    className="
-                        pointer-events-none
-                        absolute
-                        inset-0
-                        h-full
-                        w-full
-                        object-cover
-                        object-[50%_20%]
-                        transition-transform
-                        duration-500
-                        group-hover:scale-[1.03]
-                    "
-                />
-            ) : (
+                {/* OVERLAY */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
+
+                {/* POSITION */}
                 <div
                     className="
                         absolute
-                        inset-0
-                        flex
-                        items-center
-                        justify-center
-                        bg-gradient-to-br
-                        from-purple-950
-                        via-black
-                        to-pink-950
+                        left-4
+                        top-4
+                        rounded-full
+                        border
+                        border-white/10
+                        bg-black/45
+                        px-3
+                        py-1.5
+                        backdrop-blur-md
                     "
                 >
-                    <span className="text-5xl opacity-25">
-                        ?
-                    </span>
+                    <p
+                        className="
+                            text-xs
+                            font-black
+                            uppercase
+                            tracking-wider
+                            text-white
+                        "
+                    >
+                        {getPositionIcon(
+                            pick.position
+                        )}{" "}
+                        {pick.position}
+                    </p>
                 </div>
-            )}
 
+                {/* CHARACTER INFO */}
+                <div
+                    className="
+                        absolute
+                        bottom-0
+                        left-0
+                        right-0
+                        p-4
+                        text-left
 
-            {/* OVERLAY */}
+                        lg:p-5
+                    "
+                >
+                    <h3
+                        className="
+                            line-clamp-2
+                            text-lg
+                            font-black
+                            leading-tight
+                            text-white
+                            drop-shadow
 
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-black/5" />
+                            lg:text-xl
+                        "
+                    >
+                        {
+                            pick.character
+                                .name
+                        }
+                    </h3>
 
+                    <p
+                        className="
+                            mt-0.5
+                            truncate
+                            text-xs
+                            font-medium
+                            text-white/65
 
-            {/* POSITION */}
+                            lg:text-sm
+                        "
+                    >
+                        {
+                            pick.character
+                                .anime
+                        }
+                    </p>
 
-            <div
-                className="
-                    absolute
-                    left-4
-                    top-4
-                    flex
-                    items-center
-                    gap-2
-                    rounded-full
-                    border border-white/15
-                    bg-black/55
-                    px-3 py-1.5
-                    backdrop-blur-xl
-                "
-            >
-                <span className="text-xs">
-                    {positionIcons[
-                        pick.position
-                        ] ?? "✦"}
-                </span>
-
-                <span className="text-[9px] font-black uppercase tracking-widest text-white/65">
-                    {pick.position}
-                </span>
-            </div>
-
-
-            {/* INFO */}
-
-            <div className="absolute inset-x-0 bottom-0 p-5">
-
-                <h3 className="line-clamp-1 text-xl font-black text-white drop-shadow-lg">
-                    {
-                        pick.character
-                            .name
-                    }
-                </h3>
-
-                <p className="mt-1 line-clamp-1 text-xs font-semibold text-white/45">
-                    {
-                        pick.character
-                            .anime
-                    }
-                </p>
-
-
-                <div className="mt-4 flex items-end justify-between">
-
-                    <div>
-
-                        <p className="text-[8px] font-black uppercase tracking-[0.25em] text-yellow-200/35">
-                            Grade
-                        </p>
-
+                    <div
+                        className="
+                            mt-3
+                            flex
+                            items-end
+                            justify-between
+                            gap-4
+                        "
+                    >
+                        {/* GRADE */}
                         <p
                             className={`
-                                mt-1
-                                text-4xl
+                                text-3xl
                                 font-black
                                 italic
-                        
-                                ${
-                                pick.grade === "U"
-                                    ? `
-                                        bg-gradient-to-b
-                                        from-white
-                                        via-yellow-200
-                                        to-amber-500
-                                        bg-clip-text
-                                        text-transparent
-                                        drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]
-                                    `
-                                    : `
-                                        text-yellow-300
-                                        drop-shadow-[0_0_14px_rgba(250,204,21,0.55)]
-                                    `
-                                }
+                                leading-none
+
+                                lg:text-4xl
+
+                                ${style.grade}
                             `}
                         >
                             {pick.grade}
                         </p>
 
+                        {/* POWER */}
+                        <div className="shrink-0 text-right">
+                            <p
+                                className="
+                                    text-2xl
+                                    font-black
+                                    leading-none
+                                    text-white
+                                "
+                            >
+                                {pick.power}
+                            </p>
+
+                            <p
+                                className="
+                                    mt-1
+                                    text-[9px]
+                                    font-black
+                                    uppercase
+                                    tracking-widest
+                                    text-white/35
+                                "
+                            >
+                                Power
+                            </p>
+                        </div>
                     </div>
-
-
-                    <div className="text-right">
-
-                        <span
-                            className="
-                                inline-flex
-                                rounded-full
-                                border border-white/15
-                                bg-black/50
-                                px-3 py-1.5
-                                text-sm
-                                font-black
-                                text-white
-                                backdrop-blur-md
-                            "
-                        >
-                            {
-                                pick.power
-                            }
-                        </span>
-
-                        <p className="mt-1 text-[8px] font-black uppercase tracking-widest text-white/25">
-                            Power
-                        </p>
-
-                    </div>
-
                 </div>
-
             </div>
-
-        </div>
+        </GradeEffectWrap>
     );
 }

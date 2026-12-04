@@ -74,7 +74,28 @@ export function registerDraftPresence(
             }
         );
 
-    return unsubscribe;
+    return () => {
+        unsubscribe();
+
+        void onDisconnect(
+            playerPresenceRef
+        ).cancel();
+
+        void set(
+            playerPresenceRef,
+            {
+                state: "offline",
+
+                lastChanged:
+                    serverTimestamp(),
+            }
+        ).catch((error) => {
+            console.error(
+                "Failed to clean Draft presence:",
+                error
+            );
+        });
+    };
 }
 
 

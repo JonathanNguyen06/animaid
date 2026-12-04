@@ -22,8 +22,8 @@ import {getDatabase, onDisconnect, ref, remove, set} from "firebase/database";
 import {get as getRealtime, serverTimestamp as realtimeServerTimestamp} from "@firebase/database";
 
 const TEST_MULTIPLAYER_DUO_IDS = [
-    "gon-freecss",
-    "killua-zoldyck",
+    "",
+    "",
 ];
 
 function generateDraftCode(length = 6) {
@@ -577,7 +577,7 @@ export async function enterOpenDraftQueue(
          * Somehow we were already matched.
          */
         if (existingMatchCode) {
-            await clearOpenDraftQueuePresence(
+            await clearOpenDraftQueueEntry(
                 uid
             );
 
@@ -600,7 +600,7 @@ export async function enterOpenDraftQueue(
          * considered part of the open queue.
          */
         if (matchedCode) {
-            await clearOpenDraftQueuePresence(
+            await clearOpenDraftQueueEntry(
                 uid
             );
         }
@@ -984,6 +984,16 @@ async function tryMatchOpenDraftQueue(
      * find us.
      */
     return null;
+}
+
+export async function retryOpenDraftQueueMatch(
+    uid: string,
+    displayName: string
+): Promise<string | null> {
+    return tryMatchOpenDraftQueue(
+        uid,
+        displayName
+    );
 }
 
 export function listenToOpenDraftQueue(
@@ -1897,8 +1907,16 @@ export async function submitMultiplayerDraftPick(
                     : match.guestSubmitted;
 
             if (alreadySubmitted) {
+                const submittedThisRound =
+                    playerState.lastSubmittedRound ===
+                    match.round;
+
+                if (submittedThisRound) {
+                    return;
+                }
+
                 throw new Error(
-                    "ALREADY_SUBMITTED"
+                    "SUBMISSION_STATE_MISMATCH"
                 );
             }
 

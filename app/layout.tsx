@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Josefin_Sans, Geist_Mono } from "next/font/google";
+import { Josefin_Sans, Geist_Mono, Geist } from "next/font/google";
 import "./globals.css";
 import Image from "next/image";
 import Navbar from "@/app/components/Navbar";
@@ -8,6 +8,9 @@ import React from "react";
 import DraftChallengeWatcher from "@/app/components/DraftChallengeWatcher";
 import { Analytics } from '@vercel/analytics/next';
 import SiteActivityTracker from "@/app/components/SiteActivityTracker";
+import { cn } from "@/lib/utils";
+
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 const josefinSans = Josefin_Sans({
   variable: "--font-josefin",
@@ -31,7 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={cn("font-sans", geist.variable)}>
         <body
             className={`${josefinSans.variable} ${geistMono.variable} antialiased min-h-screen bg-[#0a0a0f] text-purple-100 relative overflow-x-hidden`}
         >

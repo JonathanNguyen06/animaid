@@ -2796,3 +2796,108 @@ export function getRandomCharacterImage(character: DraftCharacter) {
 
     return character.imageUrl;
 }
+
+export const positionIcons: Record<DraftPosition, string> = {
+    Captain: "👑",
+    "Vice Captain": "⚔️",
+    Support: "💚",
+    Scout: "👁️",
+    Strategist: "🧠",
+    Assassin: "🗡️",
+    Ace: "🔥",
+    Vanguard: "🛡️",
+};
+
+export function getPositionIcon(position: AnyDraftPosition) {
+    if (position in positionIcons) {
+        return positionIcons[position as DraftPosition];
+    }
+
+    return "⚡";
+}
+
+export function getGradeGlow(
+    grade: string
+) {
+    return getGradeStyle(
+        grade
+    ).border;
+}
+
+export function getGradeStyle(
+    grade: string
+) {
+    switch (grade) {
+        case "U":
+            return {
+                border: `
+                    border-amber-200
+                    ring-2
+                    ring-yellow-300/60
+                    shadow-[
+                        0_0_18px_rgba(255,255,255,0.45),
+                        0_0_40px_rgba(250,204,21,0.85),
+                        0_0_80px_rgba(245,158,11,0.5)
+                    ]
+                `,
+
+                grade: `
+                    bg-gradient-to-b
+                    from-white
+                    via-yellow-200
+                    to-amber-500
+                    bg-clip-text
+                    text-transparent
+                    drop-shadow-[0_0_14px_rgba(250,204,21,0.95)]
+                `,
+            };
+
+        case "S+":
+            return {
+                border: "border-transparent",
+                grade: `
+            text-[#FF9000]
+            drop-shadow-[0_0_14px_rgba(9,164,255,0.9)]
+        `,
+            };
+
+        case "S":
+            return {
+                border: "border-transparent",
+                grade: `
+            text-[#7df9ff]
+            drop-shadow-[0_0_14px_rgba(125,249,255,0.9)]
+        `,
+            };
+
+        case "A+":
+            return {
+                border: `
+            border-fuchsia-400
+            shadow-[0_0_24px_rgba(232,121,249,0.5)]
+        `,
+                grade: `
+            text-fuchsia-300
+            drop-shadow-[0_0_12px_rgba(232,121,249,0.7)]
+        `,
+            };
+
+        case "A":
+            return {
+                border: `
+            border-emerald-400
+            shadow-[0_0_20px_rgba(52,211,153,0.45)]
+        `,
+                grade: `
+            text-emerald-300
+            drop-shadow-[0_0_12px_rgba(52,211,153,0.65)]
+        `,
+            };
+
+        default:
+            return {
+                border: "border-white/15",
+                grade: "text-yellow-300",
+            };
+    }
+}

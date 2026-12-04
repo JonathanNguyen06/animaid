@@ -1,5 +1,5 @@
 "use client";
-import {useEffect, useMemo, useState,} from "react";
+import {useEffect, useMemo, useState, type ReactNode,} from "react";
 import {useParams, useRouter,} from "next/navigation";
 import {onAuthStateChanged, type User,} from "firebase/auth";
 import {auth,} from "@/lib/firebase";
@@ -10,17 +10,18 @@ import {
     prepareDraftRematch,
     requestDraftRematch, saveDraftMatchHistory, startDraftRematchIfReady,
 } from "@/lib/multiplayerDraft";
-import {draftCharacters, DynamicDuoTier,} from "@/data/draftCharacters";
+import {draftCharacters, DynamicDuoTier, type DraftPosition,} from "@/data/draftCharacters";
 import {
     draftPositions,
     ascensionInfo,
     getDraftPickGrade,
     getPowerPositionMatchupPoints,
-    getLetterGrade, disruptionInfo,
+    getLetterGrade, disruptionInfo, getGradeStyle, getPositionIcon,
 } from "@/data/draftLogic";
 import type {DraftMatch, MultiplayerDraftPlayerState,} from "@/types/multiplayerDraft";
 import {RevealProgressBar} from "@/app/components/RevealProgressBar";
 import {RollingPower} from "@/app/components/RollingPower";
+import GradeEffectWrap from "@/app/components/GradeEffectWrap";
 
 type MultiplayerRevealPhase =
     | "intro"
@@ -41,102 +42,6 @@ type MatchupOutcome =
     | "loss"
     | "tie";
 
-const positionIcons = {
-    Captain: "👑",
-    "Vice Captain": "⚔️",
-    Support: "💚",
-    Scout: "👁️",
-    Strategist: "🧠",
-    Assassin: "🗡️",
-    Ace: "🔥",
-    Vanguard: "🛡️",
-} as const;
-
-function getGradeStyle(grade: string) {
-    switch (grade) {
-        case "U":
-            return {
-                border:
-                    "border-amber-200 ring-2 ring-yellow-300/60 shadow-[0_0_18px_rgba(255,255,255,0.45),0_0_40px_rgba(250,204,21,0.85),0_0_80px_rgba(245,158,11,0.5)]",
-
-                grade:
-                    "bg-gradient-to-b from-white via-yellow-200 to-amber-500 bg-clip-text text-transparent drop-shadow-[0_0_14px_rgba(250,204,21,0.95)]",
-            };
-
-        case "S+":
-            return {
-                border:
-                    "border-yellow-300 shadow-[0_0_30px_rgba(250,204,21,0.75)]",
-                grade:
-                    "text-yellow-300 drop-shadow-[0_0_16px_rgba(250,204,21,0.85)]",
-            };
-
-        case "S":
-            return {
-                border:
-                    "border-purple-400 shadow-[0_0_28px_rgba(168,85,247,0.65)]",
-                grade:
-                    "text-purple-300 drop-shadow-[0_0_16px_rgba(168,85,247,0.8)]",
-            };
-
-        case "A+":
-            return {
-                border:
-                    "border-blue-400 shadow-[0_0_24px_rgba(96,165,250,0.6)]",
-                grade:
-                    "text-blue-300 drop-shadow-[0_0_14px_rgba(96,165,250,0.75)]",
-            };
-
-        case "A":
-            return {
-                border:
-                    "border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.5)]",
-                grade:
-                    "text-cyan-300 drop-shadow-[0_0_14px_rgba(34,211,238,0.7)]",
-            };
-
-        case "B+":
-            return {
-                border:
-                    "border-green-400 shadow-[0_0_16px_rgba(74,222,128,0.45)]",
-                grade:
-                    "text-green-300 drop-shadow-[0_0_12px_rgba(74,222,128,0.65)]",
-            };
-
-        case "B":
-            return {
-                border:
-                    "border-emerald-300 shadow-[0_0_12px_rgba(110,231,183,0.35)]",
-                grade:
-                    "text-emerald-300 drop-shadow-[0_0_10px_rgba(110,231,183,0.55)]",
-            };
-
-        case "C":
-            return {
-                border:
-                    "border-orange-300 shadow-[0_0_10px_rgba(253,186,116,0.3)]",
-                grade:
-                    "text-orange-300",
-            };
-
-        case "D":
-            return {
-                border:
-                    "border-red-300 shadow-[0_0_8px_rgba(252,165,165,0.25)]",
-                grade:
-                    "text-red-300",
-            };
-
-        default:
-            return {
-                border:
-                    "border-gray-400 shadow-[0_0_6px_rgba(156,163,175,0.2)]",
-                grade:
-                    "text-gray-300",
-            };
-    }
-}
-
 function getDynamicDuoBadgeStyle(
     tier: DynamicDuoTier
 ) {
@@ -144,25 +49,108 @@ function getDynamicDuoBadgeStyle(
         case "Linked":
             return `
                 border-cyan-300/25
-                bg-cyan-500/15
+                bg-cyan-500/20
                 text-cyan-200
             `;
 
         case "Iconic":
             return `
                 border-fuchsia-300/25
-                bg-fuchsia-500/15
+                bg-fuchsia-500/20
                 text-fuchsia-200
             `;
 
         case "Dynamic":
             return `
                 border-yellow-300/30
-                bg-yellow-500/15
+                bg-yellow-500/20
                 text-yellow-200
-                shadow-[0_0_12px_rgba(250,204,21,0.12)]
+                shadow-[0_0_14px_rgba(250,204,21,0.15)]
             `;
     }
+}
+
+function isEliteGrade(grade: string | null) {
+    return (
+        grade === "S" ||
+        grade === "S+" ||
+        grade === "U"
+    );
+}
+
+function StableGradeFrame({
+                              grade,
+                              radius,
+                              className = "",
+                              cardClassName = "",
+                              children,
+                          }: {
+    grade: string;
+    radius: number;
+    className?: string;
+    cardClassName?: string;
+    children: ReactNode;
+}) {
+    const style = getGradeStyle(grade);
+    const elite = isEliteGrade(grade);
+
+    const effectFrameClass =
+        grade === "U"
+            ? "absolute -inset-[10px] sm:-inset-[14px]"
+            : "absolute inset-0";
+
+    return (
+        <div
+            className={`
+                relative
+                overflow-visible
+                ${grade === "U" ? "z-30" : ""}
+                ${className}
+            `}
+        >
+            {elite && (
+                <div
+                    className={`
+                        pointer-events-none
+                        z-20
+                        overflow-visible
+                        ${effectFrameClass}
+                    `}
+                >
+                    <GradeEffectWrap
+                        grade={grade}
+                        radius={radius}
+                        className="relative h-full w-full overflow-visible"
+                    >
+                        <div className="h-full w-full" />
+                    </GradeEffectWrap>
+                </div>
+            )}
+
+            <div
+                className={`
+                    absolute
+                    inset-0
+                    z-10
+                    h-full
+                    w-full
+                    overflow-hidden
+                    border-2
+                    bg-black
+
+                    ${
+                        elite
+                            ? "border-transparent !shadow-none !ring-0"
+                            : style.border
+                    }
+
+                    ${cardClassName}
+                `}
+            >
+                {children}
+            </div>
+        </div>
+    );
 }
 
 function hasPowerPositionRevealEffect(
@@ -322,20 +310,21 @@ function HeadToHeadReveal({
     const label =
         slot.isPowerPosition
             ? "⚡ Power Position"
-            : `${
-                positionIcons[
-                    slot.label as keyof typeof positionIcons
-                    ] ?? ""
-            } ${slot.label}`;
+            : `${getPositionIcon(
+                slot.label as DraftPosition
+            )} ${slot.label}`;
 
     return (
         <div
             className={`
                 relative
-                overflow-hidden
-                rounded-3xl
+                overflow-visible
+                rounded-2xl
                 border
-                p-3
+                p-2
+
+                sm:rounded-3xl
+                sm:p-3
                 transition-all
                 duration-500
 
@@ -366,7 +355,7 @@ function HeadToHeadReveal({
             `}
         >
             {/* POSITION */}
-                <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="relative z-30 mb-4 flex items-center justify-between gap-2 sm:mb-5">
 
                 <p
                     className={`
@@ -427,7 +416,7 @@ function HeadToHeadReveal({
             </div>
 
 
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <div className="relative z-10 mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:mt-3">
 
                 {/* ======================================= */}
                 {/* YOUR CARD */}
@@ -437,19 +426,11 @@ function HeadToHeadReveal({
                     {revealed &&
                     slot.myPick &&
                     myCharacter ? (
-                        <div
-                            className={`
-                                relative
-                                aspect-[2/3]
-                                overflow-hidden
-                                rounded-2xl
-                                border
-                                bg-black
-                                transition-all
-                                duration-500
-                            
-                                ${myGradeStyle.border}
-                            `}
+                        <StableGradeFrame
+                            grade={myGrade ?? ""}
+                            radius={16}
+                            className="aspect-[2/3] w-full"
+                            cardClassName="rounded-2xl transition-all duration-500"
                         >
                             <img
                                 src={
@@ -464,7 +445,7 @@ function HeadToHeadReveal({
                                     h-full
                                     w-full
                                     object-cover
-                                    object-top
+                                    object-[50%_20%]
                                 "
                             />
 
@@ -472,13 +453,38 @@ function HeadToHeadReveal({
 
 
                             {/* GRADE */}
-                            <div className="absolute left-2 top-2">
-                                <div className="rounded-lg border border-black/30 bg-black/75 px-2 py-1 backdrop-blur">
+                            <div className="absolute left-1.5 top-1.5 sm:left-2 sm:top-2">
+                                <div
+                                    className="
+                                        rounded-md
+                                        border
+                                        border-black/30
+                                        bg-black/75
+                                        px-1.5
+                                        py-0.5
+                                        backdrop-blur
+
+                                        sm:rounded-lg
+                                        sm:px-2
+                                        sm:py-1
+
+                                        lg:px-1
+                                        lg:py-0.5
+
+                                        xl:px-1.5
+                                        xl:py-1
+                                    "
+                                >
                                     <p
                                         className={`
-                                            text-lg
+                                            text-sm
                                             font-black
                                             italic
+                            
+                                            sm:text-base
+                                            lg:text-xs
+                                            xl:text-sm
+                            
                                             ${myGradeStyle.grade}
                                         `}
                                     >
@@ -489,26 +495,71 @@ function HeadToHeadReveal({
 
 
                             {/* POWER */}
-                            <div className="absolute right-2 top-2">
-                                <div className="rounded-lg border border-black/30 bg-black/75 px-2 py-1 text-center backdrop-blur">
+                            <div className="absolute right-1.5 top-1.5 sm:right-2 sm:top-2">
+                                <div
+                                    className="
+                                        rounded-md
+                                        border
+                                        border-black/30
+                                        bg-black/75
+                                        px-1.5
+                                        py-0.5
+                                        text-center
+                                        backdrop-blur
+
+                                        sm:rounded-lg
+                                        sm:px-2
+                                        sm:py-1
+
+                                        lg:px-1
+                                        lg:py-0.5
+
+                                        xl:px-1.5
+                                        xl:py-1
+                                    "
+                                >
                                     <p
-                                        key={
-                                            myPower
-                                        }
                                         className={
                                             ascensionApplied &&
-                                            (slot.myPick
-                                                    .ascensionBonus ??
-                                                0) > 0
-                                                ? "animate-[powerBoost_500ms_cubic-bezier(.16,1,.3,1)] text-sm font-black text-yellow-200"
-                                                : "text-sm font-black text-white"
+                                            (slot.myPick.ascensionBonus ?? 0) > 0
+                                                ? `
+                                                    animate-[powerBoost_500ms_cubic-bezier(.16,1,.3,1)]
+                                                    text-[10px]
+                                                    font-black
+                                                    text-yellow-200
+                            
+                                                    sm:text-xs
+                                                    lg:text-[9px]
+                                                    xl:text-[11px]
+                                                `
+                                                : `
+                                                    text-[10px]
+                                                    font-black
+                                                    text-white
+                            
+                                                    sm:text-xs
+                                                    lg:text-[9px]
+                                                    xl:text-[11px]
+                                                `
                                         }
                                     >
-                                        {myPower}
+                                        <RollingPower value={myPower} />
                                     </p>
 
-                                    <p className="text-[7px] font-black uppercase tracking-widest text-white/40">
-                                        OVR
+                                    <p
+                                        className="
+                                            text-[5px]
+                                            font-black
+                                            uppercase
+                                            tracking-[0.05em]
+                                            text-white/40
+
+                                            sm:text-[6px]
+                                            lg:text-[4px]
+                                            xl:text-[5px]
+                                        "
+                                    >
+                                        Power
                                     </p>
                                 </div>
                             </div>
@@ -559,7 +610,7 @@ function HeadToHeadReveal({
                                     </p>
                                 )}
                             </div>
-                        </div>
+                        </StableGradeFrame>
                     ) : (
                         <HiddenPortraitCard
                             side="you"
@@ -587,19 +638,11 @@ function HeadToHeadReveal({
                     {revealed &&
                     slot.opponentPick &&
                     opponentCharacter ? (
-                        <div
-                            className={`
-                                relative
-                                aspect-[2/3]
-                                overflow-hidden
-                                rounded-2xl
-                                border
-                                bg-black
-                                transition-all
-                                duration-500
-                            
-                                ${opponentGradeStyle.border}
-                            `}
+                        <StableGradeFrame
+                            grade={opponentGrade ?? ""}
+                            radius={16}
+                            className="aspect-[2/3] w-full"
+                            cardClassName="rounded-2xl transition-all duration-500"
                         >
                             <img
                                 src={
@@ -614,7 +657,7 @@ function HeadToHeadReveal({
                                     h-full
                                     w-full
                                     object-cover
-                                    object-top
+                                    object-[50%_20%]
                                 "
                             />
 
@@ -622,13 +665,38 @@ function HeadToHeadReveal({
 
 
                             {/* GRADE */}
-                            <div className="absolute left-2 top-2">
-                                <div className="rounded-lg border border-black/30 bg-black/75 px-2 py-1 backdrop-blur">
+                            <div className="absolute left-1.5 top-1.5 sm:left-2 sm:top-2">
+                                <div
+                                    className="
+                                        rounded-md
+                                        border
+                                        border-black/30
+                                        bg-black/75
+                                        px-1.5
+                                        py-0.5
+                                        backdrop-blur
+
+                                        sm:rounded-lg
+                                        sm:px-2
+                                        sm:py-1
+
+                                        lg:px-1
+                                        lg:py-0.5
+
+                                        xl:px-1.5
+                                        xl:py-1
+                                    "
+                                >
                                     <p
                                         className={`
-                                            text-lg
+                                            text-sm
                                             font-black
                                             italic
+                            
+                                            sm:text-base
+                                            lg:text-xs
+                                            xl:text-sm
+                            
                                             ${opponentGradeStyle.grade}
                                         `}
                                     >
@@ -639,28 +707,71 @@ function HeadToHeadReveal({
 
 
                             {/* POWER */}
-                            <div className="absolute right-2 top-2">
-                                <div className="rounded-lg border border-black/30 bg-black/75 px-2 py-1 text-center backdrop-blur">
+                            <div className="absolute right-1.5 top-1.5 sm:right-2 sm:top-2">
+                                <div
+                                    className="
+                                        rounded-md
+                                        border
+                                        border-black/30
+                                        bg-black/75
+                                        px-1.5
+                                        py-0.5
+                                        text-center
+                                        backdrop-blur
+
+                                        sm:rounded-lg
+                                        sm:px-2
+                                        sm:py-1
+
+                                        lg:px-1
+                                        lg:py-0.5
+
+                                        xl:px-1.5
+                                        xl:py-1
+                                    "
+                                >
                                     <p
-                                        key={
-                                            opponentPower
-                                        }
                                         className={
                                             ascensionApplied &&
-                                            (slot.opponentPick
-                                                    .ascensionBonus ??
-                                                0) > 0
-                                                ? "animate-[powerBoost_500ms_cubic-bezier(.16,1,.3,1)] text-sm font-black text-yellow-200"
-                                                : "text-sm font-black text-white"
+                                            (slot.opponentPick.ascensionBonus ?? 0) > 0
+                                                ? `
+                                                    animate-[powerBoost_500ms_cubic-bezier(.16,1,.3,1)]
+                                                    text-[10px]
+                                                    font-black
+                                                    text-yellow-200
+                            
+                                                    sm:text-xs
+                                                    lg:text-[9px]
+                                                    xl:text-[11px]
+                                                `
+                                                : `
+                                                    text-[10px]
+                                                    font-black
+                                                    text-white
+                            
+                                                    sm:text-xs
+                                                    lg:text-[9px]
+                                                    xl:text-[11px]
+                                                `
                                         }
                                     >
-                                        {
-                                            opponentPower
-                                        }
+                                        <RollingPower value={opponentPower} />
                                     </p>
 
-                                    <p className="text-[7px] font-black uppercase tracking-widest text-white/40">
-                                        OVR
+                                    <p
+                                        className="
+                                            text-[5px]
+                                            font-black
+                                            uppercase
+                                            tracking-[0.05em]
+                                            text-white/40
+
+                                            sm:text-[6px]
+                                            lg:text-[4px]
+                                            xl:text-[5px]
+                                        "
+                                    >
+                                        Power
                                     </p>
                                 </div>
                             </div>
@@ -711,7 +822,7 @@ function HeadToHeadReveal({
                                     </p>
                                 )}
                             </div>
-                        </div>
+                        </StableGradeFrame>
                     ) : (
                         <HiddenPortraitCard
                             side="opponent"
@@ -806,6 +917,8 @@ function CinematicMatchup({
                               slot,
                               matchupNumber,
                               totalMatchups,
+                              myMatchupScore,
+                              opponentMatchupScore,
                               myState,
                               opponentState,
                               opponentName,
@@ -840,6 +953,9 @@ function CinematicMatchup({
 
     matchupNumber: number;
     totalMatchups: number;
+
+    myMatchupScore: number;
+    opponentMatchupScore: number;
 
     myState: MultiplayerDraftPlayerState;
     opponentState: MultiplayerDraftPlayerState;
@@ -892,11 +1008,9 @@ function CinematicMatchup({
     const label =
         slot.isPowerPosition
             ? "⚡ POWER POSITION"
-            : `${
-                positionIcons[
-                    slot.label as keyof typeof positionIcons
-                    ] ?? ""
-            } ${slot.label}`;
+            : `${getPositionIcon(
+                slot.label as DraftPosition
+            )} ${slot.label}`;
 
     const ascensionApplied =
         effectStage ===
@@ -1075,22 +1189,26 @@ function CinematicMatchup({
                 cinematic-matchup
                 relative
                 flex
-                min-h-[500px]
+                min-h-[410px]
                 flex-col
                 items-center
-                justify-center
-                overflow-hidden
-                py-4
+                justify-start
+                overflow-visible
+                pb-2
+                pt-28
 
-                sm:min-h-[620px]
-                sm:py-8
+                sm:min-h-[520px]
+                sm:pb-3
+                sm:pt-32
 
-                lg:min-h-[680px]
+                lg:min-h-[550px]
+                lg:pb-3
+                lg:pt-28
             "
         >
             {/* PROGRESS */}
 
-            <div className="absolute left-0 right-0 top-4 text-center">
+            <div className="absolute left-0 right-0 top-4 z-[60] text-center">
                 <p className="text-[8px] font-black uppercase tracking-[0.2em] text-white/25 sm:text-[10px] sm:tracking-[0.35em]">
                     Matchup {matchupNumber} / {totalMatchups}
                 </p>
@@ -1264,18 +1382,71 @@ function CinematicMatchup({
                     z-10
                     grid
                     w-full
-                    max-w-5xl
-                    grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)]
+                    max-w-[1650px]
+                    grid-cols-[28px_minmax(0,1fr)_40px_minmax(0,1fr)_28px]
                     items-center
+                    justify-center
                     gap-1
+                    overflow-visible
 
-                    sm:grid-cols-[minmax(0,1fr)_64px_minmax(0,1fr)]
+                    sm:grid-cols-[80px_minmax(0,220px)_56px_minmax(0,220px)_80px]
                     sm:gap-3
 
-                    lg:grid-cols-[1fr_auto_1fr]
-                    lg:gap-6
+                    lg:grid-cols-[180px_minmax(0,270px)_80px_minmax(0,270px)_180px]
+                    lg:gap-4
+
+                    xl:grid-cols-[220px_270px_88px_270px_220px]
+
+                    2xl:grid-cols-[300px_270px_96px_270px_300px]
                 "
             >
+
+                {/* YOUR SCORE */}
+                <div
+                    className="
+                        relative
+                        z-20
+                        flex
+                        h-full
+                        items-center
+                        justify-end
+                        overflow-visible
+                        pr-0 sm:pr-2 lg:pr-4
+                    "
+                >
+                    <span
+                        key={`my-score-${myMatchupScore}`}
+                        className={`
+                            block
+                            whitespace-nowrap
+                            text-right
+                            pl-10
+                            text-[3.75rem]
+                            font-black
+                            italic
+                            leading-none
+                            tracking-[-0.1em]
+                            text-pink-300/[0.22]
+                
+                            sm:text-[7rem]
+                            sm:pr-12
+                            lg:text-[11rem]
+                            lg:pr-15
+                            xl:pr-15
+                            2xl:pr-35
+                            2xl:text-[18rem]
+                
+                            ${
+                                showResult &&
+                                finalOutcome === "win"
+                                    ? "animate-[scoreboardPop_550ms_cubic-bezier(.16,1,.3,1)_both]"
+                                    : ""
+                            }
+                        `}
+                    >
+                        {myMatchupScore}
+                    </span>
+                </div>
 
                 {/* ============================== */}
                 {/* YOUR SIDE */}
@@ -1286,11 +1457,11 @@ function CinematicMatchup({
                         className="
                             cinematic-card-shell
                             w-full
-                            max-w-[155px]
+                            max-w-[165px]
                             animate-[battleCardLeft_850ms_cubic-bezier(.16,1,.3,1)_both]
 
-                            sm:max-w-[240px]
-                            lg:max-w-[320px]
+                            sm:max-w-[220px]
+                            lg:max-w-[270px]
                         "
                     >
 
@@ -1304,20 +1475,11 @@ function CinematicMatchup({
                                         : ""
                             }
                         >
-                            <div
-                                className={`
-                                    relative
-                                    aspect-[2/3]
-                                    w-full
-                                    overflow-hidden
-                                    rounded-2xl
-                                    border-2
-                                    bg-black
-                            
-                                    sm:rounded-[2rem]
-                            
-                                    ${myGradeStyle.border}
-                                `}
+                            <StableGradeFrame
+                                grade={myGrade}
+                                radius={32}
+                                className="aspect-[2/3] w-full"
+                                cardClassName="rounded-2xl sm:rounded-[2rem]"
                             >
                                 <img
                                     src={
@@ -1332,7 +1494,7 @@ function CinematicMatchup({
                                         h-full
                                         w-full
                                         object-cover
-                                        object-top
+                                        object-[50%_20%]
                                     "
                                 />
 
@@ -1397,7 +1559,7 @@ function CinematicMatchup({
                                     </p>
 
                                     <p className="text-[6px] sm:text-[8px] font-black uppercase tracking-widest text-white/35">
-                                        OVR
+                                        Power
                                     </p>
                                 </div>
 
@@ -1453,48 +1615,41 @@ function CinematicMatchup({
                                         </p>
                                     )}
                                 </div>
-                            </div>
+                            </StableGradeFrame>
                         </div>
                     </div>
                 </div>
 
 
                 {/* ============================== */}
-                {/* IMPACT */}
+                {/* CENTER / VS */}
                 {/* ============================== */}
 
-                <div className="relative flex w-9 items-center justify-center sm:w-16 lg:w-24">
-
+                <div
+                    className="
+                        relative
+                        z-30
+                        flex
+                        w-full
+                        items-center
+                        justify-center
+                        self-center
+                    "
+                >
                     <div
                         className="
-                            absolute
-                            h-36
-                            w-36
-                            animate-[battleImpact_700ms_550ms_ease-out_both]
-                            rounded-full
-                            bg-white
-                            opacity-0
-                            blur-3xl
-                        "
-                    />
-
-                    <div
-                        className="
-                            relative
-                            z-10
                             flex
-                            h-9
-                            w-9
+                            h-8
+                            w-8
                             animate-[battleVs_700ms_500ms_cubic-bezier(.16,1,.3,1)_both]
                             items-center
                             justify-center
                             rounded-full
                             border
                             border-pink-300/30
-                            bg-black/80
-                            text-[9px]
+                            bg-black/90
+                            text-[8px]
                             font-black
-                            italic
                             text-white
                             shadow-[0_0_20px_rgba(236,72,153,0.3)]
                             backdrop-blur-xl
@@ -1508,9 +1663,55 @@ function CinematicMatchup({
                             lg:text-2xl
                         "
                     >
-                        VS
+                        <span className="relative translate-x-[1px] not-italic leading-none">
+                            VS
+                        </span>
                     </div>
                 </div>
+
+                {/* TIE SLASH */}
+                {showResult && matchupTied && (
+                    <>
+                        <div
+                            className="
+                                pointer-events-none
+                                absolute
+                                left-1/2
+                                top-1/2
+                                z-40
+                                h-[2px]
+                                w-[170px]
+                                animate-[tieVsCross_650ms_cubic-bezier(.16,1,.3,1)_both]
+                                bg-gradient-to-r
+                                from-transparent
+                                via-white
+                                to-transparent
+                                shadow-[0_0_16px_rgba(255,255,255,0.95)]
+
+                                sm:w-[420px]
+                                lg:w-[560px]
+                            "
+                        />
+
+                        <div
+                            className="
+                                pointer-events-none
+                                absolute
+                                left-1/2
+                                top-1/2
+                                z-20
+                                h-28
+                                w-28
+                                -translate-x-1/2
+                                -translate-y-1/2
+                                animate-[tieBurst_800ms_ease-out_both]
+                                rounded-full
+                                bg-white/15
+                                blur-[38px]
+                            "
+                        />
+                    </>
+                )}
 
 
                 {/* ============================== */}
@@ -1522,11 +1723,11 @@ function CinematicMatchup({
                         className="
                             cinematic-card-shell
                             w-full
-                            max-w-[155px]
+                            max-w-[165px]
                             animate-[battleCardRight_850ms_cubic-bezier(.16,1,.3,1)_both]
 
-                            sm:max-w-[240px]
-                            lg:max-w-[320px]
+                            sm:max-w-[220px]
+                            lg:max-w-[270px]
                         "
                     >
 
@@ -1540,20 +1741,11 @@ function CinematicMatchup({
                                         : ""
                             }
                         >
-                            <div
-                                className={`
-                                    relative
-                                    aspect-[2/3]
-                                    w-full
-                                    overflow-hidden
-                                    rounded-2xl
-                                    border-2
-                                    bg-black
-                            
-                                    sm:rounded-[2rem]
-                            
-                                    ${opponentGradeStyle.border}
-                                `}
+                            <StableGradeFrame
+                                grade={opponentGrade}
+                                radius={32}
+                                className="aspect-[2/3] w-full"
+                                cardClassName="rounded-2xl sm:rounded-[2rem]"
                             >
                                 <img
                                     src={
@@ -1568,7 +1760,7 @@ function CinematicMatchup({
                                         h-full
                                         w-full
                                         object-cover
-                                        object-top
+                                        object-[50%_20%]
                                     "
                                 />
 
@@ -1646,7 +1838,7 @@ function CinematicMatchup({
                                     </p>
 
                                     <p className="text-[6px] sm:text-[8px] font-black uppercase tracking-widest text-white/35">
-                                        OVR
+                                        Power
                                     </p>
                                 </div>
 
@@ -1699,269 +1891,63 @@ function CinematicMatchup({
                                         </p>
                                     )}
                                 </div>
-                            </div>
+                            </StableGradeFrame>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            {showResult && matchupTied && (
+                {/* OPPONENT SCORE */}
                 <div
                     className="
-                        pointer-events-none
-                        absolute
-                        left-1/2
-                        top-1/2
-                        z-30
-                        h-40
-                        w-40
-                        -translate-x-1/2
-                        -translate-y-1/2
+                        relative
+                        z-20
+                        flex
+                        h-full
+                        -translate-x-4
+                        items-center
+                        justify-start
+                        overflow-visible
+                        pl-0
+
+                        sm:translate-x-0
+                        sm:pl-2
+
+                        lg:pl-4
                     "
                 >
-                    {/* CLASH GLOW */}
-                    <div
-                        className="
-                            absolute
-                            left-1/2
-                            top-1/2
-                            h-32
-                            w-32
-                            -translate-x-1/2
-                            -translate-y-1/2
-                            animate-[tieBurst_800ms_ease-out_both]
-                            rounded-full
-                            bg-white/15
-                            blur-[40px]
-                        "
-                    />
-
-                    {/* LEFT ATTACK */}
-                    <div
-                        className="
-                            absolute
-                            right-1/2
-                            top-1/2
-                            h-[2px]
-                            w-24
-                            -translate-y-1/2
-                            animate-[tieClashLeft_650ms_cubic-bezier(.16,1,.3,1)_both]
-                            bg-gradient-to-l
-                            from-white
-                            to-transparent
-                            shadow-[0_0_14px_rgba(255,255,255,0.8)]
-                        "
-                    />
-
-                    {/* RIGHT ATTACK */}
-                    <div
-                        className="
-                            absolute
-                            left-1/2
-                            top-1/2
-                            h-[2px]
-                            w-24
-                            -translate-y-1/2
-                            animate-[tieClashRight_650ms_cubic-bezier(.16,1,.3,1)_both]
-                            bg-gradient-to-r
-                            from-white
-                            to-transparent
-                            shadow-[0_0_14px_rgba(255,255,255,0.8)]
-                        "
-                    />
-                </div>
-            )}
-
-            {/* ======================================= */}
-            {/* MATCHUP RESOLUTION CINEMATIC */}
-            {/* ======================================= */}
-
-            {showResult &&
-                !matchupTied && (
-                    <div
+                    <span
+                        key={`opponent-score-${opponentMatchupScore}`}
                         className={`
-                            pointer-events-none
-                            absolute
-                            inset-y-0
-                            z-30
-                            w-1/2
-                            overflow-hidden
-            
+                            block
+                            whitespace-nowrap
+                            mr-10
+                            text-left
+                            text-[3.75rem]
+                            font-black
+                            italic
+                            leading-none
+                            tracking-[-0.1em]
+                            text-purple-300/[0.22]
+                    
+                            sm:text-[7rem]
+                            lg:text-[11rem]
+                            xl:text-[14rem]
+                    
+                            2xl:pl-15
+                            2xl:text-[18rem]
+                    
                             ${
-                            myWon
-                                ? "left-0"
-                                : "right-0"
+                                showResult &&
+                                finalOutcome === "loss"
+                                    ? "animate-[scoreboardPop_550ms_cubic-bezier(.16,1,.3,1)_both]"
+                                    : ""
                             }
                         `}
                     >
-
-
-                        {/* SOFT VICTORY AURA */}
-
-                        <div
-                            className={`
-                                absolute
-                                top-1/2
-                                h-[260px]
-                                w-[220px]
-                                -translate-y-1/2
-                                animate-[victoryBurst_800ms_ease-out_both]
-                                rounded-[50%]
-                                blur-[70px]
-                        
-                                sm:h-[420px]
-                                sm:w-[380px]
-                                sm:blur-[100px]
-                        
-                                ${
-                                myWon
-                                    ? `
-                                        left-[4%]
-                                        bg-pink-400/20
-                    
-                                        sm:left-[12%]
-                                    `
-                                    : `
-                                        right-[4%]
-                                        bg-purple-400/20
-                    
-                                        sm:right-[12%]
-                                    `
-                                }
-                            `}
-                        />
-
-
-                        {/* DIAGONAL ENERGY SLASH */}
-
-                        <div
-                            className={`
-                                absolute
-                                top-[47%]
-                                h-[4px]
-                                w-[130%]
-                                -translate-y-1/2
-                                animate-[victorySlash_650ms_cubic-bezier(.16,1,.3,1)_both]
-                                bg-gradient-to-r
-                                from-transparent
-                                via-white
-                                to-transparent
-                                shadow-[0_0_22px_rgba(255,255,255,0.9)]
-            
-                                ${
-                                myWon
-                                    ? `
-                                        -left-[15%]
-                                        -rotate-[12deg]
-                                    `
-                                    : `
-                                        -right-[15%]
-                                        rotate-[12deg]
-                                    `
-                                }
-                            `}
-                        />
-
-
-                        {/* SECONDARY SLASH */}
-
-                        <div
-                            className={`
-                                absolute
-                                top-[51%]
-                                h-px
-                                w-[115%]
-                                -translate-y-1/2
-                                animate-[victorySlashSecondary_750ms_80ms_cubic-bezier(.16,1,.3,1)_both]
-            
-                                ${
-                                myWon
-                                    ? `
-                                        -left-[10%]
-                                        -rotate-[8deg]
-                                        bg-gradient-to-r
-                                        from-transparent
-                                        via-pink-200/80
-                                        to-transparent
-                                    `
-                                    : `
-                                        -right-[10%]
-                                        rotate-[8deg]
-                                        bg-gradient-to-r
-                                        from-transparent
-                                        via-purple-200/80
-                                        to-transparent
-                                    `
-                                }
-                            `}
-                        />
-
-
-                        {/* RESULT STAMP */}
-                        <div
-                            className={`
-                                absolute
-                                bottom-[13%]
-                                animate-[victoryStamp_700ms_120ms_cubic-bezier(.16,1,.3,1)_both]
-                        
-                                ${
-                                myWon
-                                    ? `
-                                        left-[10%]
-                                        text-left
-                    
-                                        sm:left-[14%]
-                                    `
-                                    : `
-                                        right-[10%]
-                                        text-right
-                    
-                                        sm:right-[14%]
-                                    `
-                                }
-                            `}
-                        >
-                            <p
-                                className={`
-                                    text-xl
-                                    font-black
-                                    italic
-                                    tracking-tight
-                                    text-white
-                                    drop-shadow-[0_0_18px_rgba(255,255,255,0.35)]
-                        
-                                    sm:text-4xl
-                        
-                                    ${
-                                    myWon
-                                        ? "text-pink-100"
-                                        : "text-purple-100"
-                                    }
-                                `}
-                            >
-                                {myWon
-                                    ? "MATCHUP WON"
-                                    : "MATCHUP LOST"}
-                            </p>
-
-                            <div
-                                className={`
-                                    mt-1
-                                    h-[2px]
-                                    w-full
-                                    rounded-full
-                        
-                                    ${
-                                    myWon
-                                        ? "bg-pink-300/70 shadow-[0_0_10px_rgba(244,114,182,0.7)]"
-                                        : "bg-purple-300/70 shadow-[0_0_10px_rgba(216,180,254,0.7)]"
-                                    }
-                                `}
-                            />
-                        </div>
-
-                    </div>
-                )}
+                        {opponentMatchupScore}
+                    </span>
+                </div>
+            </div>
         </div>
     );
 }
@@ -2112,12 +2098,17 @@ function RevealEffectChoice({
             </p>
 
 
-            {!compact &&
-                description && (
-                    <p className="mt-2 text-xs leading-5 text-white/40">
-                        {description}
-                    </p>
-                )}
+            {description && (
+                <p
+                    className={
+                        compact
+                            ? "mt-1.5 text-[9px] leading-4 text-white/40 sm:text-[10px]"
+                            : "mt-2 text-xs leading-5 text-white/40"
+                    }
+                >
+                    {description}
+                </p>
+            )}
 
         </div>
     );
@@ -2137,6 +2128,7 @@ export default function MultiplayerDraftResultsPage() {
     const [historySaved, setHistorySaved,] = useState(false);
     const [currentMatchupIndex, setCurrentMatchupIndex,] = useState(0);
     const [matchupEffectStage, setMatchupEffectStage,] = useState<MatchupEffectStage>("initial");
+    const [canSkipReveal, setCanSkipReveal] = useState(false);
 
 
     // ---------------------------------------------------------
@@ -2295,9 +2287,32 @@ export default function MultiplayerDraftResultsPage() {
         finalTeamsLoaded,
     ]);
 
+    useEffect(() => {
+        const navigation =
+            performance.getEntriesByType(
+                "navigation"
+            )[0] as PerformanceNavigationTiming | undefined;
+
+        if (!navigation) {
+            return;
+        }
+
+        const loadedUrl =
+            new URL(navigation.name);
+
+        const refreshedThisPage =
+            navigation.type === "reload" &&
+            loadedUrl.pathname ===
+            window.location.pathname;
+
+        setCanSkipReveal(
+            refreshedThisPage
+        );
+    }, []);
+
     // ---------------------------------------------------------
-// RESOLVE VIEWER SIDES
-// ---------------------------------------------------------
+    // RESOLVE VIEWER SIDES
+    // ---------------------------------------------------------
 
     const amHost =
         !!user &&
@@ -2507,6 +2522,16 @@ export default function MultiplayerDraftResultsPage() {
             finalMyPicks,
             finalOpponentPicks,
         ]);
+
+    const finalNormalSlots =
+        finalRevealSlots.filter(
+            (slot) => !slot.isPowerPosition
+        );
+
+    const finalPowerSummarySlot =
+        finalRevealSlots.find(
+            (slot) => slot.isPowerPosition
+        ) ?? null;
 
 
 // ---------------------------------------------------------
@@ -3052,331 +3077,79 @@ export default function MultiplayerDraftResultsPage() {
                 : match.host;
 
         return (
-            <main
-                className="
-                relative
-                mx-auto
-                flex
-                min-h-[calc(100vh-130px)]
-                max-w-[1500px]
-                items-center
-                justify-center
-                overflow-hidden
-                px-4
-                py-8
-            "
-            >
-                {/* BACKGROUND GLOW */}
-
+            <main className="relative mx-auto min-h-[calc(100vh-130px)] max-w-[1500px] overflow-hidden px-2 py-2 sm:px-4 sm:py-4">
                 <div className="pointer-events-none fixed inset-0 overflow-hidden">
                     <div className="absolute left-0 top-0 h-[500px] w-[500px] rounded-full bg-pink-500/10 blur-[150px]" />
-
                     <div className="absolute right-0 top-0 h-[500px] w-[500px] rounded-full bg-purple-500/10 blur-[150px]" />
-
-                    <div
-                        className={`
-                        absolute
-                        bottom-[-150px]
-                        left-1/2
-                        h-[500px]
-                        w-[500px]
-                        -translate-x-1/2
-                        rounded-full
-                        blur-[140px]
-
-                        ${
-                            iWon
-                                ? "bg-yellow-400/10"
-                                : "bg-red-500/10"
-                        }
-                    `}
-                    />
+                    <div className="absolute bottom-0 left-1/2 h-[400px] w-[400px] -translate-x-1/2 rounded-full bg-yellow-400/5 blur-[120px]" />
                 </div>
-
 
                 <section
                     className={`
-                    relative z-10
-                    w-full
-                    max-w-3xl
-                    overflow-hidden
-                    rounded-[2rem]
-                    border
-                    bg-black/50
-                    px-6
-                    py-12
-                    text-center
-                    backdrop-blur-xl
-
-                    ${
-                        iWon
-                            ? `
-                                border-yellow-400/25
-                                shadow-[0_0_60px_rgba(250,204,21,0.10)]
-                              `
-                            : `
-                                border-red-400/20
-                                shadow-[0_0_60px_rgba(248,113,113,0.08)]
-                              `
-                    }
-                `}
-                >
-                    {/* INNER GLOW */}
-
-                    <div
-                        className={`
-                        pointer-events-none
-                        absolute
-                        left-1/2
-                        top-[-120px]
-                        h-80
-                        w-80
-                        -translate-x-1/2
-                        rounded-full
-                        blur-[100px]
+                        relative
+                        z-10
+                        mx-auto
+                        max-w-4xl
+                        overflow-visible
+                        rounded-3xl
+                        border
+                        bg-black/50
+                        p-3
+                        text-center
+                        backdrop-blur-xl
+                        sm:p-4
 
                         ${
                             iWon
-                                ? "bg-yellow-400/15"
-                                : "bg-red-500/10"
+                                ? "border-yellow-400/25 shadow-[0_0_40px_rgba(250,204,21,0.10)]"
+                                : "border-red-400/20 shadow-[0_0_40px_rgba(248,113,113,0.08)]"
                         }
                     `}
-                    />
+                >
+                    <div className="absolute left-1/2 top-0 h-px w-3/4 -translate-x-1/2 bg-gradient-to-r from-transparent via-yellow-300/70 to-transparent" />
 
+                    <h1 className="p-3 text-lg font-black uppercase tracking-[0.22em] text-white sm:text-4xl sm:tracking-[0.28em]">
+                        Final Draft Report
+                    </h1>
 
-                    <div className="relative z-10">
-
-                        {/* ICON */}
-
-                        <div
-                            className={`
-                            mx-auto
-                            flex h-20 w-20
-                            items-center justify-center
-                            rounded-full
-                            border
-                            text-4xl
-
-                            ${
-                                iWon
-                                    ? `
-                                        border-yellow-300/30
-                                        bg-yellow-500/10
-                                        shadow-[0_0_35px_rgba(250,204,21,0.18)]
-                                      `
-                                    : `
-                                        border-red-300/25
-                                        bg-red-500/10
-                                        shadow-[0_0_35px_rgba(248,113,113,0.12)]
-                                      `
-                            }
-                        `}
-                        >
-                            {iWon
-                                ? "🏆"
-                                : "⚔️"}
-                        </div>
-
-
-                        {/* LABEL */}
-
-                        <p
-                            className={`
-                            mt-6
-                            text-xs
-                            font-black
-                            uppercase
-                            tracking-[0.35em]
-
-                            ${
-                                iWon
-                                    ? "text-yellow-300/65"
-                                    : "text-red-300/60"
-                            }
-                        `}
-                        >
-                            Match Ended by Forfeit
-                        </p>
-
-
-                        {/* RESULT */}
-
-                        <h1
-                            className={`
-                            mt-3
-                            text-6xl
-                            font-black
-                            tracking-tight
-                            sm:text-7xl
-
-                            ${
-                                iWon
-                                    ? `
-                                        text-yellow-300
-                                        drop-shadow-[0_0_25px_rgba(250,204,21,0.45)]
-                                      `
-                                    : `
-                                        text-red-300
-                                        drop-shadow-[0_0_20px_rgba(248,113,113,0.25)]
-                                      `
-                            }
-                        `}
-                        >
-                            {iWon
-                                ? "VICTORY"
-                                : "DEFEAT"}
-                        </h1>
-
-
-                        {/* DESCRIPTION */}
-
-                        <p className="mx-auto mt-5 max-w-xl text-base font-medium leading-7 text-white/50">
-                            {iWon
-                                ? `${opponent.displayName} did not reconnect within 30 seconds. You win the match by forfeit.`
-                                : "You were disconnected for too long, so the match was awarded to your opponent."}
-                        </p>
-
-
-                        {/* VS CARD */}
-
-                        <div
-                            className="
-                            mx-auto
-                            mt-8
-                            grid
-                            max-w-xl
-                            grid-cols-[1fr_auto_1fr]
-                            items-center
-                            gap-5
-                            rounded-3xl
-                            border border-white/10
-                            bg-white/[0.03]
-                            p-5
-                        "
-                        >
-                            {/* YOU */}
-
-                            <div>
-                                <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/30">
-                                    You
-                                </p>
-
-                                <p
-                                    className={`
-                                    mt-2
-                                    text-xl
-                                    font-black
-
-                                    ${
-                                        iWon
-                                            ? "text-yellow-300"
-                                            : "text-white/60"
-                                    }
-                                `}
-                                >
-                                    {iWon
-                                        ? "Winner"
-                                        : "Forfeit"}
-                                </p>
-                            </div>
-
-
-                            {/* VS */}
-
-                            <div
-                                className="
-                                flex h-12 w-12
-                                items-center justify-center
-                                rounded-full
-                                border border-pink-400/20
-                                bg-pink-500/10
-                                text-xs
-                                font-black
-                                text-pink-200
-                            "
-                            >
-                                VS
-                            </div>
-
-
-                            {/* OPPONENT */}
-
-                            <div>
-                                <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/30">
-                                    {opponent.displayName}
-                                </p>
-
-                                <p
-                                    className={`
-                                    mt-2
-                                    text-xl
-                                    font-black
-
-                                    ${
-                                        !iWon
-                                            ? "text-yellow-300"
-                                            : "text-white/60"
-                                    }
-                                `}
-                                >
-                                    {!iWon
-                                        ? "Winner"
-                                        : "Forfeit"}
-                                </p>
-                            </div>
-                        </div>
-
-
-                        {/* FORFEIT BADGE */}
-
-                        <div
-                            className="
-                            mx-auto
-                            mt-6
-                            w-fit
-                            rounded-full
-                            border border-yellow-400/20
-                            bg-yellow-500/10
-                            px-5
-                            py-2
-                        "
-                        >
-                            <p className="text-[10px] font-black uppercase tracking-[0.25em] text-yellow-200/80">
-                                Victory by Forfeit
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                        <div className="m-2 flex min-h-[58px] flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] sm:m-3 sm:min-h-[72px]">
+                            <p className="text-[7px] font-black uppercase tracking-[0.18em] text-white/35 sm:text-[9px]">Result</p>
+                            <p className={`mt-1 text-lg font-black leading-none sm:text-3xl ${iWon ? "text-yellow-300" : "text-red-300"}`}>
+                                {iWon ? "VICTORY" : "DEFEAT"}
                             </p>
                         </div>
 
+                        <div className="m-2 flex min-h-[58px] flex-col items-center justify-center rounded-2xl border border-yellow-300/15 bg-yellow-300/[0.04] sm:m-3 sm:min-h-[72px]">
+                            <p className="text-[7px] font-black uppercase tracking-[0.18em] text-white/35 sm:text-[9px]">Ended By</p>
+                            <p className="mt-1 text-lg font-black leading-none text-yellow-300 sm:text-3xl">Forfeit</p>
+                        </div>
 
-                        {/* EXIT */}
-
-                        <button
-                            type="button"
-                            onClick={() =>
-                                router.push(
-                                    "/games/draft/multiplayer"
-                                )
-                            }
-                            className="
-                            mt-9
-                            rounded-2xl
-                            border border-pink-500/30
-                            bg-pink-500/10
-                            px-7
-                            py-3
-                            text-sm
-                            font-black
-                            text-pink-100
-                            transition
-                            hover:-translate-y-0.5
-                            hover:border-pink-400/60
-                            hover:bg-pink-500/20
-                            hover:cursor-pointer
-                        "
-                        >
-                            Back to Multiplayer
-                        </button>
-
+                        <div className="m-2 flex min-h-[58px] min-w-0 flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-2 sm:m-3 sm:min-h-[72px]">
+                            <p className="text-[7px] font-black uppercase tracking-[0.18em] text-white/35 sm:text-[9px]">Opponent</p>
+                            <p className="mt-1 max-w-full truncate text-sm font-black leading-none text-white sm:text-xl">
+                                {opponent.displayName}
+                            </p>
+                        </div>
                     </div>
+
+                    <p className="mx-auto mt-2 max-w-xl px-3 text-sm font-medium leading-6 text-white/45">
+                        {iWon
+                            ? `${opponent.displayName} did not reconnect within 30 seconds. You win the match by forfeit.`
+                            : "You were disconnected for too long, so the match was awarded to your opponent."}
+                    </p>
+
+                    <button
+                        type="button"
+                        onClick={() =>
+                            router.push(
+                                "/games/draft/multiplayer"
+                            )
+                        }
+                        className="mt-5 rounded-2xl bg-gradient-to-r from-pink-600 via-fuchsia-600 to-purple-700 px-7 py-3 text-sm font-black text-white shadow-[0_0_30px_rgba(236,72,153,0.3)] transition hover:-translate-y-1 hover:cursor-pointer hover:shadow-[0_0_45px_rgba(236,72,153,0.55)]"
+                    >
+                        Back to Multiplayer
+                    </button>
                 </section>
             </main>
         );
@@ -3418,6 +3191,7 @@ export default function MultiplayerDraftResultsPage() {
             !user ||
             !code ||
             !match ||
+            !historySaved ||
             requestingRematch ||
             myRematchRequested
         ) {
@@ -3476,17 +3250,52 @@ export default function MultiplayerDraftResultsPage() {
             0
         );
 
-    const finalNormalSlots =
-        finalRevealSlots.filter(
-            (slot) =>
-                !slot.isPowerPosition
-        );
 
     const matchupOutcomes =
         finalRevealSlots.map(
             (slot) =>
                 getMatchupOutcome(slot)
         );
+
+    const resolvedMatchupCount =
+        revealPhase === "matchups"
+            ? currentMatchupIndex +
+            (matchupEffectStage === "resolved" ? 1 : 0)
+            : 0;
+
+    const liveMatchupScore =
+        finalRevealSlots
+            .slice(0, resolvedMatchupCount)
+            .reduce(
+                (score, slot, index) => {
+                    const outcome =
+                        matchupOutcomes[index];
+
+                    if (outcome === "win") {
+                        score.me +=
+                            slot.isPowerPosition
+                                ? getPowerPositionMatchupPoints(
+                                    myState.selectedPowerPosition
+                                )
+                                : 1;
+                    }
+
+                    if (outcome === "loss") {
+                        score.opponent +=
+                            slot.isPowerPosition
+                                ? getPowerPositionMatchupPoints(
+                                    opponentState.selectedPowerPosition
+                                )
+                                : 1;
+                    }
+
+                    return score;
+                },
+                {
+                    me: 0,
+                    opponent: 0,
+                }
+            );
 
 
     const myPositionWins =
@@ -3554,11 +3363,6 @@ export default function MultiplayerDraftResultsPage() {
             0
         );
 
-    const finalPowerSummarySlot =
-        finalRevealSlots.find(
-            (slot) =>
-                slot.isPowerPosition
-        ) ?? null;
 
 
     const tiedPositions =
@@ -3763,9 +3567,29 @@ export default function MultiplayerDraftResultsPage() {
         disruptionStageActive &&
         opponentDisruptionAffectsCurrent;
 
+    function skipReveal() {
+        if (!canSkipReveal) {
+            return;
+        }
+        setCurrentMatchupIndex(
+            Math.max(
+                0,
+                finalRevealSlots.length - 1
+            )
+        );
+
+        setMatchupEffectStage(
+            "resolved"
+        );
+
+        setRevealPhase(
+            "final"
+        );
+    }
+
     return (
         <main
-            className="
+            className={`
                 mx-auto
                 min-h-[calc(100vh-130px)]
                 max-w-[1700px]
@@ -3773,9 +3597,30 @@ export default function MultiplayerDraftResultsPage() {
                 py-2
 
                 sm:px-4
-                sm:py-6
-            "
+                sm:py-4
+
+                ${
+                    revealPhase !== "final"
+                        ? "lg:h-[calc(100vh-130px)] lg:overflow-hidden"
+                        : ""
+                }
+            `}
         >
+
+            {canSkipReveal &&
+                revealPhase !== "final" && (
+                    <button
+                        type="button"
+                        onClick={skipReveal}
+                        className="fixed right-6 top-32 z-[200] flex items-center gap-2 rounded-full border border-white/15 bg-black/75 px-4 py-2.5 text-xs font-black uppercase tracking-[0.18em] text-white/60 shadow-[0_0_20px_rgba(0,0,0,0.3)] backdrop-blur-xl transition hover:cursor-pointer hover:border-pink-400/40 hover:bg-pink-500/10 hover:text-pink-200"
+                    >
+                        <span className="text-sm">
+                            ⏭
+                        </span>
+
+                        Skip Reveal
+                    </button>
+                )}
 
             {/* BACKGROUND */}
             <div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -3875,7 +3720,7 @@ export default function MultiplayerDraftResultsPage() {
                             <button
                                 type="button"
                                 onClick={handleRematch}
-                                disabled={requestingRematch}
+                                disabled={requestingRematch || !historySaved || myRematchRequested}
                                 className="
                                     mt-4
                                     w-full
@@ -3901,9 +3746,13 @@ export default function MultiplayerDraftResultsPage() {
                                     disabled:opacity-60
                                 "
                             >
-                                {requestingRematch
-                                    ? "Accepting..."
-                                    : "Accept Rematch"}
+                                {!historySaved
+                                    ? "Saving Match..."
+                                    : requestingRematch
+                                        ? "Requesting..."
+                                        : myRematchRequested
+                                            ? "Rematch Requested"
+                                            : "Rematch"}
                             </button>
                         </div>
                     </div>
@@ -3974,10 +3823,7 @@ export default function MultiplayerDraftResultsPage() {
                                     : null
                             }
                             type="ascension"
-                            compact={
-                                revealPhase !==
-                                "ascension"
-                            }
+                            compact={false}
                             glowing={
                                 revealPhase ===
                                 "matchups" &&
@@ -4003,10 +3849,7 @@ export default function MultiplayerDraftResultsPage() {
                                     : null
                             }
                             type="ascension"
-                            compact={
-                                revealPhase !==
-                                "ascension"
-                            }
+                            compact={false}
                             glowing={
                                 revealPhase ===
                                 "matchups" &&
@@ -4042,10 +3885,9 @@ export default function MultiplayerDraftResultsPage() {
                                     sm:right-0
                                     sm:gap-10
                             
-                                    ${
-                                        revealPhase === "disruption"
-                                            ? "effect-row-center"
-                                            : "disruption-row-bottom"
+                                    ${revealPhase === "disruption"
+                                        ? "disruption-row-center"
+                                        : "disruption-row-bottom"
                                     }
                                 `}
                             >
@@ -4067,10 +3909,7 @@ export default function MultiplayerDraftResultsPage() {
                                             : null
                                     }
                                     type="disruption"
-                                    compact={
-                                        revealPhase !==
-                                        "disruption"
-                                    }
+                                    compact={false}
                                     glowing={
                                         revealPhase ===
                                         "matchups" &&
@@ -4096,10 +3935,7 @@ export default function MultiplayerDraftResultsPage() {
                                             : null
                                     }
                                     type="disruption"
-                                    compact={
-                                        revealPhase !==
-                                        "disruption"
-                                    }
+                                    compact={false}
                                     glowing={
                                         revealPhase ===
                                         "matchups" &&
@@ -4124,7 +3960,7 @@ export default function MultiplayerDraftResultsPage() {
                     <div
                         className="
                             flex
-                            min-h-[650px]
+                            min-h-[520px]
                             flex-col
                             items-center
                             justify-center
@@ -4135,8 +3971,8 @@ export default function MultiplayerDraftResultsPage() {
                             Multiplayer Draft
                         </p>
 
-                        <h1 className="mt-4 text-6xl font-black text-white sm:text-7xl">
-                            FINAL SHOWDOWN
+                        <h1 className="mt-2 text-4xl font-black uppercase tracking-[0.16em] text-white sm:text-6xl sm:tracking-[0.22em]">
+                            Final Showdown
                         </h1>
 
                         <p className="mt-4 text-sm font-semibold text-white/40">
@@ -4157,18 +3993,22 @@ export default function MultiplayerDraftResultsPage() {
                                 reveal-phase-panel
                                 relative
                                 flex
-                                min-h-[680px]
+                                min-h-[560px]
                                 flex-col
                                 items-center
                                 justify-start
-                                pt-16
+                                pt-10
+
+                                lg:h-full
+                                lg:min-h-0
+                                lg:pt-8
                             "
                         >
                             <p className="text-xs font-black uppercase tracking-[0.4em] text-yellow-300/55">
                                 Ascension Reveal
                             </p>
 
-                            <h2 className="mt-2 text-4xl font-black text-yellow-100">
+                            <h2 className="mt-2 text-3xl font-black text-yellow-100 sm:text-4xl">
                                 POWER AWAKENS
                             </h2>
 
@@ -4193,18 +4033,22 @@ export default function MultiplayerDraftResultsPage() {
                                 reveal-phase-panel
                                 relative
                                 flex
-                                min-h-[680px]
+                                min-h-[560px]
                                 flex-col
                                 items-center
                                 justify-start
-                                pt-16
+                                pt-10
+
+                                lg:h-full
+                                lg:min-h-0
+                                lg:pt-8
                             "
                         >
                             <p className="text-xs font-black uppercase tracking-[0.4em] text-red-300/55">
                                 Disruption Reveal
                             </p>
 
-                            <h2 className="mt-2 text-4xl font-black text-red-100">
+                            <h2 className="mt-2 text-3xl font-black text-red-100 sm:text-4xl">
                                 COUNTERATTACK
                             </h2>
 
@@ -4247,6 +4091,12 @@ export default function MultiplayerDraftResultsPage() {
                             }
                             totalMatchups={
                                 finalRevealSlots.length
+                            }
+                            myMatchupScore={
+                                liveMatchupScore.me
+                            }
+                            opponentMatchupScore={
+                                liveMatchupScore.opponent
                             }
                             myState={
                                 myState
@@ -4300,393 +4150,237 @@ export default function MultiplayerDraftResultsPage() {
                         />
                     )}
 
+
                 {/* ============================== */}
                 {/* FINAL SUMMARY */}
                 {/* ============================== */}
 
                 {revealPhase === "final" && (
-                    <div className="animate-[finalReveal_900ms_cubic-bezier(.16,1,.3,1)_both]">
+                    <div className="animate-[finalReveal_900ms_cubic-bezier(.16,1,.3,1)_both] text-left">
+                        <section
+                            className="
+                                relative
+                                overflow-visible
+                                rounded-3xl
+                                border
+                                border-pink-500/20
+                                bg-black/50
+                                p-3
+                                shadow-[0_0_35px_rgba(236,72,153,0.10)]
+                                backdrop-blur-xl
 
-                        <p className="text-xs font-black uppercase tracking-[0.4em] text-yellow-300/60">
-                            Final Result
-                        </p>
+                                sm:p-4
+                            "
+                        >
+                            <div className="absolute left-1/2 top-0 h-px w-3/4 -translate-x-1/2 bg-gradient-to-r from-transparent via-yellow-300/70 to-transparent" />
 
-
-                        {/* POSITION SCORE */}
-
-                        <div className="mx-auto mt-6 flex max-w-3xl items-center justify-center gap-8">
-
-                            <div>
-                                <p className="text-[7px] font-black uppercase tracking-[0.12em] text-pink-300 sm:text-[10px] sm:tracking-[0.25em]">
-                                    You
-                                </p>
-
-                                <p className="mt-2 text-7xl font-black text-white">
-                                    {myPositionWins}
-                                </p>
+                            <div className="relative text-center">
+                                <h1 className="p-3 text-lg font-black uppercase tracking-[0.22em] text-white sm:text-4xl sm:tracking-[0.28em]">
+                                    Final Draft Report
+                                </h1>
                             </div>
 
-                            <div>
-                                <p className="text-xs font-black uppercase tracking-[0.25em] text-white/25">
-                                    Position Wins
-                                </p>
-
-                                <p className="mt-2 text-3xl font-black italic text-white/20">
-                                    -
-                                </p>
-
-                                {tiedPositions > 0 && (
-                                    <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-white/25">
-                                        {tiedPositions}{" "}
-                                        {tiedPositions === 1
-                                            ? "Tie"
-                                            : "Ties"}
+                            {/* SCORE STRIP */}
+                            <div className="mt-2 grid grid-cols-3 gap-2">
+                                <div className="m-2 flex min-h-[58px] flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-1 text-center sm:m-3 sm:min-h-[72px]">
+                                    <p className="text-[7px] font-black uppercase tracking-[0.18em] text-white/35 sm:text-[9px]">
+                                        Result
                                     </p>
-                                )}
+                                    <p
+                                        className={`
+                                            mt-1
+                                            text-base
+                                            font-black
+                                            leading-none
+                                            sm:text-3xl
+
+                                            ${
+                                                finalIsDraw
+                                                    ? "text-white"
+                                                    : iWonFinal
+                                                        ? "text-yellow-300 drop-shadow-[0_0_14px_rgba(250,204,21,0.55)]"
+                                                        : "text-purple-300 drop-shadow-[0_0_14px_rgba(168,85,247,0.5)]"
+                                            }
+                                        `}
+                                    >
+                                        {finalIsDraw
+                                            ? "DRAW"
+                                            : iWonFinal
+                                                ? "VICTORY"
+                                                : "DEFEAT"}
+                                    </p>
+                                </div>
+
+                                <div className="m-2 flex min-h-[58px] flex-col items-center justify-center rounded-2xl border border-yellow-300/15 bg-yellow-300/[0.04] text-center sm:m-3 sm:min-h-[72px]">
+                                    <p className="text-[7px] font-black uppercase tracking-[0.16em] text-white/35 sm:text-[9px]">
+                                        Position Score
+                                    </p>
+                                    <p className="mt-1 text-xl font-black leading-none text-white sm:text-4xl">
+                                        {myPositionWins}
+                                        <span className="mx-1 text-white/20">-</span>
+                                        {opponentPositionWins}
+                                    </p>
+                                </div>
+
+                                <div className="m-2 flex min-h-[58px] flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-center sm:m-3 sm:min-h-[72px]">
+                                    <p className="text-[7px] font-black uppercase tracking-[0.18em] text-white/35 sm:text-[9px]">
+                                        Team Power
+                                    </p>
+                                    <p className="mt-1 flex items-center justify-center gap-1 text-lg font-black leading-none text-yellow-300 sm:text-3xl">
+                                        <RollingPower value={myTotalPower} />
+                                        <span className="text-white/20">-</span>
+                                        <RollingPower value={opponentTotalPower} />
+                                    </p>
+                                </div>
                             </div>
 
-                            <div>
-                                <p className="text-[10px] font-black uppercase tracking-widest text-purple-300/50">
-                                    {
-                                        opponentPlayer.displayName
-                                    }
-                                </p>
-
-                                <p className="mt-2 text-7xl font-black text-white">
-                                    {
-                                        opponentPositionWins
-                                    }
-                                </p>
-                            </div>
-                        </div>
-
-
-                        {/* POWER TIEBREAKER */}
-
-                        {positionalScoreTied && (
-                            <div className="mx-auto mt-6 w-fit rounded-full border border-yellow-400/20 bg-yellow-500/[0.06] px-5 py-2">
-                                <p className="text-[10px] font-black uppercase tracking-[0.25em] text-yellow-200/60">
-                                    Team Power Tiebreaker •{" "}
-                                    {myTotalPower} -{" "}
-                                    {opponentTotalPower}
-                                </p>
-                            </div>
-                        )}
-
-
-                        {/* RESULT */}
-
-                        <div className="mt-8">
-                            {finalIsDraw ? (
-                                <>
-                                    <h2 className="text-7xl font-black text-white">
-                                        DRAW
-                                    </h2>
-
-                                    <p className="mt-3 text-sm text-white/40">
-                                        An evenly matched draft.
+                            {positionalScoreTied && (
+                                <div className="mx-3 mt-1 rounded-xl border border-yellow-400/15 bg-yellow-500/[0.04] px-3 py-2 text-center">
+                                    <p className="text-[8px] font-black uppercase tracking-[0.18em] text-yellow-200/55">
+                                        {finalIsDraw
+                                            ? "Position score and Team Power are tied"
+                                            : "Position score tied • Team Power decides the winner"}
                                     </p>
-                                </>
-                            ) : iWonFinal ? (
-                                <>
-                                    <p className="text-xs font-black uppercase tracking-[0.4em] text-yellow-300/60">
-                                        Winner
-                                    </p>
-
-                                    <h2 className="mt-2 text-7xl font-black text-yellow-300 drop-shadow-[0_0_35px_rgba(250,204,21,0.65)]">
-                                        VICTORY
-                                    </h2>
-
-                                    <p className="mt-3 text-lg font-bold text-white/60">
-                                        You defeated{" "}
-                                        {
-                                            opponentPlayer.displayName
-                                        }
-                                    </p>
-                                </>
-                            ) : (
-                                <>
-                                    <p className="text-xs font-black uppercase tracking-[0.4em] text-purple-300/60">
-                                        Winner
-                                    </p>
-
-                                    <h2 className="mt-2 text-7xl font-black text-purple-300 drop-shadow-[0_0_35px_rgba(168,85,247,0.65)]">
-                                        DEFEAT
-                                    </h2>
-
-                                    <p className="mt-3 text-lg font-bold text-white/60">
-                                        {
-                                            opponentPlayer.displayName
-                                        }{" "}
-                                        wins the draft
-                                    </p>
-                                </>
+                                </div>
                             )}
-                        </div>
 
-                        {/* ASCENSION SUMMARY */}
-
-                        <div className="mx-auto mt-8 max-w-4xl">
-
-                            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-yellow-300/50">
-                                Ascensions
-                            </p>
-
-                            <div
-                                className="
-                                    mt-3
-                                    grid
-                                    items-stretch
-                                    gap-3
-                                    sm:grid-cols-[1fr_auto_1fr]
-                                "
-                            >
-
-                                {/* YOUR ASCENSION */}
-
-                                <div
-                                    className="
-                                        rounded-2xl
-                                        border
-                                        border-pink-500/30
-                                        bg-zinc-950
-                                        p-5
-                                        text-left
-                                        shadow-[0_0_25px_rgba(236,72,153,0.07)]
-                                    "
-                                >
-                                    <p className="text-[9px] font-black uppercase tracking-[0.25em] text-pink-300/50">
-                                        Your Ascension
-                                    </p>
-
-                                    <p className="mt-2 text-xl font-black text-yellow-200">
-                                        {myState.selectedAscension}
-                                    </p>
-
-                                    {myState.selectedAscension && (
-                                        <p className="mt-2 text-xs leading-5 text-white/40">
-                                            {
-                                                ascensionInfo[
-                                                    myState.selectedAscension
-                                                    ].description
-                                            }
-                                        </p>
-                                    )}
-                                </div>
-
-
-                                {/* VS */}
-
-                                <div className="flex items-center justify-center px-2">
-                                    <p className="text-xs font-black italic text-white/20">
-                                        VS
+                            {/* EFFECT SUMMARY */}
+                            <div className="mx-3 mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+                                <div className="min-w-0 rounded-2xl border border-yellow-400/20 bg-yellow-500/[0.05] p-3">
+                                    <p className="text-[7px] font-black uppercase tracking-[0.16em] text-pink-300/50">Your Ascension</p>
+                                    <p className="mt-1 truncate text-xs font-black text-yellow-100 sm:text-sm">
+                                        {myState.selectedAscension ?? "None"}
                                     </p>
                                 </div>
 
-
-                                {/* OPPONENT ASCENSION */}
-
-                                <div
-                                    className="
-                                        rounded-2xl
-                                        border
-                                        border-purple-500/30
-                                        bg-zinc-950
-                                        p-5
-                                        text-left
-                                        shadow-[0_0_25px_rgba(168,85,247,0.07)]
-                                    "
-                                >
-                                    <p className="text-[9px] font-black uppercase tracking-[0.25em] text-purple-300/50">
-                                        {opponentPlayer.displayName}
+                                <div className="min-w-0 rounded-2xl border border-yellow-400/20 bg-yellow-500/[0.05] p-3">
+                                    <p className="truncate text-[7px] font-black uppercase tracking-[0.16em] text-purple-300/50">
+                                        {opponentPlayer.displayName}&apos;s Ascension
                                     </p>
-
-                                    <p className="mt-2 text-xl font-black text-yellow-200">
-                                        {opponentState.selectedAscension}
+                                    <p className="mt-1 truncate text-xs font-black text-yellow-100 sm:text-sm">
+                                        {opponentState.selectedAscension ?? "None"}
                                     </p>
-
-                                    {opponentState.selectedAscension && (
-                                        <p className="mt-2 text-xs leading-5 text-white/40">
-                                            {
-                                                ascensionInfo[
-                                                    opponentState.selectedAscension
-                                                    ].description
-                                            }
-                                        </p>
-                                    )}
                                 </div>
 
+                                <div className="min-w-0 rounded-2xl border border-red-400/20 bg-red-500/[0.04] p-3">
+                                    <p className="text-[7px] font-black uppercase tracking-[0.16em] text-pink-300/50">Your Disruption</p>
+                                    <p className="mt-1 truncate text-xs font-black text-red-100 sm:text-sm">
+                                        {myState.selectedDisruption ?? "None"}
+                                    </p>
+                                </div>
+
+                                <div className="min-w-0 rounded-2xl border border-red-400/20 bg-red-500/[0.04] p-3">
+                                    <p className="truncate text-[7px] font-black uppercase tracking-[0.16em] text-purple-300/50">
+                                        {opponentPlayer.displayName}&apos;s Disruption
+                                    </p>
+                                    <p className="mt-1 truncate text-xs font-black text-red-100 sm:text-sm">
+                                        {opponentState.selectedDisruption ?? "None"}
+                                    </p>
+                                </div>
                             </div>
-                        </div>
 
-
-                        {/* TOTAL POWER */}
-
-                        <div className="mx-auto mt-8 grid max-w-3xl gap-4 sm:grid-cols-2">
-
-                            <div className="rounded-2xl border border-pink-500/20 bg-zinc-950 p-4">
-                                <p className="text-[9px] font-black uppercase tracking-widest text-pink-300/40">
-                                    Your Team Power
-                                </p>
-
-                                <p className="mt-1 text-3xl font-black text-white">
-                                    {myTotalPower}
-                                </p>
-                            </div>
-
-                            <div className="rounded-2xl border border-pink-500/20 bg-zinc-950 p-4">
-                                <p className="text-[9px] font-black uppercase tracking-widest text-purple-300/40">
-                                    {
-                                        opponentPlayer.displayName
-                                    }
-                                </p>
-
-                                <p className="mt-1 text-3xl font-black text-white">
-                                    {
-                                        opponentTotalPower
-                                    }
-                                </p>
-                            </div>
-                        </div>
-
-
-                        {/* MATCHUP SUMMARY */}
-
-                        <div className="mt-12">
-
-                            <div className="mb-5 flex items-center justify-center">
-                                <div className="text-center">
-                                    <p className="text-xs font-black uppercase tracking-[0.3em] text-pink-300/50">
+                            {/* MATCH BREAKDOWN */}
+                            <div className="mx-3 mt-3">
+                                <div className="flex items-center justify-between gap-3">
+                                    <p className="text-[8px] font-black uppercase tracking-[0.22em] text-pink-300/50 sm:text-[10px]">
                                         Match Breakdown
                                     </p>
 
-                                    <h3 className="mt-1 text-2xl font-black text-white">
-                                        Head-to-Head Summary
-                                    </h3>
-                                </div>
-                            </div>
-
-
-                            <div
-                                className="
-                                    grid
-                                    gap-4
-                                    xl:grid-cols-[minmax(0,4fr)_minmax(240px,1fr)]
-                                    xl:items-center
-                                "
-                            >
-                                {/* NORMAL POSITIONS */}
-
-                                <div
-                                    className="
-                                        grid
-                                        gap-3
-                                        sm:grid-cols-2
-                                        lg:grid-cols-4
-                                    "
-                                >
-                                    {finalNormalSlots.map(
-                                        (slot) => (
-                                            <HeadToHeadReveal
-                                                key={slot.label}
-                                                slot={slot}
-                                                revealed={true}
-                                                ascensionApplied={true}
-                                                myState={myState}
-                                                opponentState={
-                                                    opponentState
-                                                }
-                                                opponentName={
-                                                    opponentPlayer.displayName
-                                                }
-                                                outcome={
-                                                    getMatchupOutcome(
-                                                        slot
-                                                    )
-                                                }
-                                            />
-                                        )
+                                    {tiedPositions > 0 && (
+                                        <p className="text-[8px] font-black uppercase tracking-widest text-white/25">
+                                            {tiedPositions} {tiedPositions === 1 ? "Tie" : "Ties"}
+                                        </p>
                                     )}
                                 </div>
 
+                                <div
+                                    className="
+                                        mt-2
+                                        grid
+                                        gap-2
 
-                                {/* POWER POSITION */}
-
-                                {finalPowerSummarySlot && (
-                                    <div
-                                        className="
-                                            flex
-                                            items-center
-                                            justify-center
-                                            xl:self-center
-                                        "
-                                    >
-                                        <div className="w-full">
-                                            <HeadToHeadReveal
-                                                slot={
-                                                    finalPowerSummarySlot
-                                                }
-                                                revealed={true}
-                                                ascensionApplied={true}
-                                                myState={myState}
-                                                opponentState={
-                                                    opponentState
-                                                }
-                                                opponentName={
-                                                    opponentPlayer.displayName
-                                                }
-                                                outcome={
-                                                    getMatchupOutcome(
-                                                        finalPowerSummarySlot
-                                                    )
-                                                }
-                                            />
-                                        </div>
+                                        xl:grid-cols-[minmax(0,4fr)_minmax(210px,1fr)]
+                                        xl:items-center
+                                    "
+                                >
+                                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                                        {finalNormalSlots.map(
+                                            (slot) => (
+                                                <HeadToHeadReveal
+                                                    key={slot.label}
+                                                    slot={slot}
+                                                    revealed={true}
+                                                    ascensionApplied={true}
+                                                    myState={myState}
+                                                    opponentState={opponentState}
+                                                    opponentName={opponentPlayer.displayName}
+                                                    outcome={getMatchupOutcome(slot)}
+                                                />
+                                            )
+                                        )}
                                     </div>
-                                )}
+
+                                    {finalPowerSummarySlot && (
+                                        <div
+                                            className="
+                                                flex
+                                                h-full
+                                                items-center
+                                                justify-center
+                                            "
+                                        >
+                                            <div
+                                                className="
+                                                    w-full
+
+                                                    sm:max-w-[calc((100%-0.5rem)/2)]
+
+                                                    lg:max-w-[calc((100%-1.5rem)/4)]
+
+                                                    xl:max-w-none
+                                                "
+                                            >
+                                                <HeadToHeadReveal
+                                                    slot={finalPowerSummarySlot}
+                                                    revealed={true}
+                                                    ascensionApplied={true}
+                                                    myState={myState}
+                                                    opponentState={opponentState}
+                                                    opponentName={opponentPlayer.displayName}
+                                                    outcome={getMatchupOutcome(
+                                                        finalPowerSummarySlot
+                                                    )}
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
-                        </div>
+                        </section>
 
-
-                        {/* BUTTONS */}
-
-                        <div className="mt-10 flex flex-wrap justify-center gap-3">
-
+                        {/* ACTIONS */}
+                        <div className="mt-4 flex flex-col justify-center gap-3 sm:flex-row">
                             <button
                                 type="button"
                                 onClick={handleRematch}
                                 disabled={
                                     requestingRematch ||
                                     myRematchRequested ||
-                                    match.status !==
-                                    "complete"
+                                    match.status !== "complete"
                                 }
                                 className={`
                                     rounded-2xl
                                     border
-                                    px-7
-                                    py-3
-                                    text-sm
+                                    px-8
+                                    py-4
                                     font-black
-                                    transition
+                                    transition-all
+                                    duration-300
 
                                     ${
-                                    myRematchRequested
-                                        ? `
-                                    cursor-not-allowed
-                                    border-yellow-400/25
-                                    bg-yellow-500/10
-                                    text-yellow-200
-                                    `
-                                        : `
-                                    border-yellow-400/40
-                                    bg-yellow-500/10
-                                    text-yellow-200
-                                    hover:-translate-y-0.5
-                                    hover:bg-yellow-500/20
-                                    hover:shadow-[0_0_20px_rgba(250,204,21,0.2)]
-                                    hover:cursor-pointer
-                                    `
+                                        myRematchRequested
+                                            ? "cursor-not-allowed border-yellow-400/25 bg-yellow-500/10 text-yellow-200 opacity-70"
+                                            : "border-yellow-300/40 bg-gradient-to-r from-yellow-300 via-amber-300 to-yellow-500 text-purple-950 shadow-[0_0_25px_rgba(250,204,21,0.3)] hover:-translate-y-1 hover:cursor-pointer hover:shadow-[0_0_40px_rgba(250,204,21,0.55)]"
                                     }
                                 `}
                             >
@@ -4706,22 +4400,7 @@ export default function MultiplayerDraftResultsPage() {
                                         "/games/draft/multiplayer"
                                     )
                                 }
-                                className="
-                                    rounded-2xl
-                                    border
-                                    border-pink-500/30
-                                    bg-pink-500/10
-                                    px-7
-                                    py-3
-                                    text-sm
-                                    font-black
-                                    text-pink-100
-                                    transition
-                                    hover:-translate-y-0.5
-                                    hover:border-pink-400/60
-                                    hover:bg-pink-500/20
-                                    hover:cursor-pointer
-                                "
+                                className="rounded-2xl bg-gradient-to-r from-pink-600 via-fuchsia-600 to-purple-700 px-8 py-4 font-black text-white shadow-[0_0_30px_rgba(236,72,153,0.3)] transition hover:-translate-y-1 hover:cursor-pointer hover:shadow-[0_0_45px_rgba(236,72,153,0.55)]"
                             >
                                 Leave Match
                             </button>
@@ -4731,53 +4410,28 @@ export default function MultiplayerDraftResultsPage() {
             </div>
 
             <style>{`   
-                    @media (max-height: 760px) {
-                        .ascension-row-bottom {
-                            transform:
-                                translateY(
-                                    calc(50vh - 125px - 50%)
-                                );
-                        }
                     
-                        .disruption-row-bottom {
-                            transform:
-                                translateY(
-                                    calc(50vh - 60px - 50%)
-                                );
-                        }
-                    }
-                    
-                    @media (min-height: 761px) and (max-height: 900px) {
-                        .ascension-row-bottom {
-                            transform:
-                                translateY(
-                                    calc(50vh - 135px - 50%)
-                                );
-                        }
-                    
-                        .disruption-row-bottom {
-                            transform:
-                                translateY(
-                                    calc(50vh - 68px - 50%)
-                                );
-                        }
-                    }
-                
                     .effect-row-center {
                         transform: translateY(-50%);
+                    }
+                    
+                    .disruption-row-center {
+                        transform: translateY(
+                            calc(-50% + 80px)
+                        );
                     }
                     
                     .ascension-row-bottom {
                         transform:
                             translateY(
-                                calc(50vh - 125px - 50%)
+                                calc(50vh - 235px - 50%)
                             );
                     }
                     
                     .disruption-row-bottom {
                         transform:
                             translateY(
-                                calc(50vh - 60px - 50%)
+                                calc(50vh - 85px - 50%)
                             );
                     }    
                     
@@ -4836,15 +4490,15 @@ export default function MultiplayerDraftResultsPage() {
             
                     @media (max-height: 760px) {
                         .cinematic-matchup-grid {
-                            transform: translateY(32px);
+                            transform: none;
                         }
                     }
             
                     @media (max-height: 850px) and (min-width: 640px) {
                         .cinematic-matchup {
-                            min-height: 520px !important;
-                            padding-top: 1rem !important;
-                            padding-bottom: 7rem !important;
+                            min-height: 500px !important;
+                            padding-top: 7rem !important;
+                            padding-bottom: 0.75rem !important;
                         }
                     
                         .cinematic-card-shell {
@@ -4854,9 +4508,9 @@ export default function MultiplayerDraftResultsPage() {
                     
                     @media (max-height: 720px) and (min-width: 640px) {
                         .cinematic-matchup {
-                            min-height: 440px !important;
-                            padding-top: 0.5rem !important;
-                            padding-bottom: 6rem !important;
+                            min-height: 470px !important;
+                            padding-top: 6.5rem !important;
+                            padding-bottom: 0.5rem !important;
                         }
                     }
                     
@@ -5056,28 +4710,6 @@ export default function MultiplayerDraftResultsPage() {
                         }
                     }
                     
-                    @keyframes battleResult {
-                        0% {
-                            opacity: 0;
-                            transform:
-                                translateY(20px)
-                                scale(0.8);
-                        }
-                    
-                        65% {
-                            opacity: 1;
-                            transform:
-                                translateY(-3px)
-                                scale(1.05);
-                        }
-                    
-                        100% {
-                            opacity: 1;
-                            transform:
-                                translateY(0)
-                                scale(1);
-                        }
-                    }
                     
                     @keyframes battleEnergy {
                         0% {
@@ -5366,6 +4998,32 @@ export default function MultiplayerDraftResultsPage() {
                         }
                     }
                     
+                    @keyframes tieVsCross {
+                        0% {
+                            opacity: 0;
+                            transform:
+                                translate(-50%, -50%)
+                                scaleX(0.1);
+                            filter: brightness(1);
+                        }
+
+                        45% {
+                            opacity: 1;
+                            transform:
+                                translate(-50%, -50%)
+                                scaleX(1.08);
+                            filter: brightness(2);
+                        }
+
+                        100% {
+                            opacity: 0.9;
+                            transform:
+                                translate(-50%, -50%)
+                                scaleX(1);
+                            filter: brightness(1.2);
+                        }
+                    }
+
                     @keyframes tieClashLeft {
                         0% {
                             opacity: 0;
@@ -5403,6 +5061,47 @@ export default function MultiplayerDraftResultsPage() {
                             transform:
                                 translateX(0)
                                 scaleX(1);
+                        }
+                    }
+                    
+                    @keyframes scoreboardPop {
+                        0% {
+                            transform: scale(1);
+                            filter:
+                                brightness(1)
+                                drop-shadow(0 0 0 currentColor);
+                        }
+                    
+                        45% {
+                            transform: scale(1.12);
+                            filter:
+                                brightness(2.3)
+                                drop-shadow(0 0 18px currentColor)
+                                drop-shadow(0 0 40px currentColor);
+                        }
+                    
+                        100% {
+                            transform: scale(1);
+                            filter:
+                                brightness(1.45)
+                                drop-shadow(0 0 10px currentColor)
+                                drop-shadow(0 0 24px currentColor);
+                        }
+                    }
+                    
+                    @media (max-width: 639px) {
+                        .ascension-row-bottom {
+                            transform:
+                                translateY(
+                                    calc(50vh - 250px - 50%)
+                                );
+                        }
+                    
+                        .disruption-row-bottom {
+                            transform:
+                                translateY(
+                                    calc(50vh - 100px - 50%)
+                                );
                         }
                     }
                    

@@ -12,7 +12,7 @@ import {
     submitMultiplayerDraftPick, advanceDraftRoundIfReady, rerollMultiplayerDraftCharacter, selectMultiplayerAscension,
     claimDraftForfeit, listenToDraftRoundReveal, lockDraftRoundCharacter,
     advanceDraftAscensionIfReady, selectMultiplayerDisruption, advanceAscensionToDisruptionIfReady,
-    advanceDisruptionToRevealIfReady
+    advanceDisruptionToRevealIfReady, getDraftPlayerState
 } from "@/lib/multiplayerDraft";
 import {
     type Ascension,
@@ -20,7 +20,7 @@ import {
     type Disruption,
     disruptionInfo,
     draftPositions,
-    getAscensionPreview, getDynamicDuoMatchForCharacter,
+    getAscensionPreview, getDynamicDuoMatchForCharacter, getGradeStyle, getPositionIcon,
     powerPositionInfo,
 } from "@/data/draftLogic";
 import type {DraftMatch, MultiplayerDraftPlayerState,} from "@/types/multiplayerDraft";
@@ -32,6 +32,8 @@ import PositionBreakdownTooltip from "@/app/components/PositionBreakdownToolTip"
 import DynamicDuoReveal, {DynamicDuoRevealData} from "@/app/components/dynamic-duo/DynamicDuoReveal";
 import DynamicDuoRainbowAura from "@/app/components/dynamic-duo/DynamicDuoRainbowAura";
 import {RollingPower} from "@/app/components/RollingPower";
+import LegendaryPickReveal, {getLegendaryRevealDuration} from "@/app/components/LegendaryPickReveal";
+import GradeEffectWrap from "@/app/components/GradeEffectWrap";
 
 type DecisionTimerMode =
     | "power"
@@ -55,12 +57,12 @@ function OpponentDraftOrderPreview({
     return (
         <div
             className="
-                mt-7
+                mt-4
                 overflow-hidden
                 rounded-3xl
                 border border-purple-400/15
                 bg-black/35
-                p-5
+                p-3 sm:p-4
             "
         >
             <div className="text-center">
@@ -213,7 +215,9 @@ export default function MultiplayerDraftPlayPage() {
     const [isDraggingCard, setIsDraggingCard,] = useState(false);
     const [submittingPick, setSubmittingPick,] = useState(false);
     const advancingRoundRef = useRef(false);
+    const pickSubmissionRef = useRef(false);
     const [rerolling, setRerolling,] = useState(false);
+    const rerollingRef = useRef(false);
     const [selectingAscension, setSelectingAscension,] = useState(false);
     const [selectingDisruption, setSelectingDisruption,] = useState(false);
     const [opponentOnline, setOpponentOnline,] = useState<boolean | null>(null);
@@ -238,115 +242,11 @@ export default function MultiplayerDraftPlayPage() {
     const [pendingAscension, setPendingAscension,] = useState<Ascension | null>(null);
     const [pendingDisruption, setPendingDisruption,] = useState<Disruption | null>(null);
     const [dynamicDuoReveal, setDynamicDuoReveal,] = useState<DynamicDuoRevealData | null>(null);
-
-    const positionIcons:
-        Record<DraftPosition, string> = {
-        Captain: "👑",
-        "Vice Captain": "⚔️",
-        Support: "💚",
-        Scout: "👁️",
-        Strategist: "🧠",
-        Assassin: "🗡️",
-        Ace: "🔥",
-        Vanguard: "🛡️",
-    };
-
-    function getGradeStyle(grade: string) {
-        switch (grade) {
-            case "U":
-                return {
-                    border:
-                        "border-amber-200 ring-2 ring-yellow-300/60 shadow-[0_0_18px_rgba(255,255,255,0.45),0_0_40px_rgba(250,204,21,0.85),0_0_80px_rgba(245,158,11,0.5)]",
-
-                    grade:
-                        "bg-gradient-to-b from-white via-yellow-200 to-amber-500 bg-clip-text text-transparent drop-shadow-[0_0_14px_rgba(250,204,21,0.95)]",
-                };
-
-            case "S+":
-                return {
-                    border:
-                        "border-yellow-300 shadow-[0_0_30px_rgba(250,204,21,0.75)]",
-                    grade:
-                        "text-yellow-300 drop-shadow-[0_0_16px_rgba(250,204,21,0.85)]",
-                };
-
-            case "S":
-                return {
-                    border:
-                        "border-purple-400 shadow-[0_0_28px_rgba(168,85,247,0.65)]",
-                    grade:
-                        "text-purple-300 drop-shadow-[0_0_16px_rgba(168,85,247,0.8)]",
-                };
-
-            case "A+":
-                return {
-                    border:
-                        "border-blue-400 shadow-[0_0_24px_rgba(96,165,250,0.6)]",
-                    grade:
-                        "text-blue-300 drop-shadow-[0_0_14px_rgba(96,165,250,0.75)]",
-                };
-
-            case "A":
-                return {
-                    border:
-                        "border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.5)]",
-                    grade:
-                        "text-cyan-300 drop-shadow-[0_0_14px_rgba(34,211,238,0.7)]",
-                };
-
-            case "B+":
-                return {
-                    border:
-                        "border-green-400 shadow-[0_0_16px_rgba(74,222,128,0.45)]",
-                    grade:
-                        "text-green-300 drop-shadow-[0_0_12px_rgba(74,222,128,0.65)]",
-                };
-
-            case "B":
-                return {
-                    border:
-                        "border-emerald-300 shadow-[0_0_12px_rgba(110,231,183,0.35)]",
-                    grade:
-                        "text-emerald-300 drop-shadow-[0_0_10px_rgba(110,231,183,0.55)]",
-                };
-
-            case "C":
-                return {
-                    border:
-                        "border-orange-300 shadow-[0_0_10px_rgba(253,186,116,0.3)]",
-                    grade:
-                        "text-orange-300",
-                };
-
-            case "D":
-                return {
-                    border:
-                        "border-red-300 shadow-[0_0_8px_rgba(252,165,165,0.25)]",
-                    grade:
-                        "text-red-300",
-                };
-
-            default:
-                return {
-                    border:
-                        "border-gray-400 shadow-[0_0_6px_rgba(156,163,175,0.2)]",
-                    grade:
-                        "text-gray-300",
-                };
-        }
-    }
-
-    function getPositionIcon(
-        position: AnyDraftPosition
-    ) {
-        if (position in positionIcons) {
-            return positionIcons[
-                position as DraftPosition
-                ];
-        }
-
-        return "⚡";
-    }
+    const [legendaryReveal, setLegendaryReveal,] = useState<DraftPick | null>(null);
+    const legendaryRevealTimeoutRef = useRef<number | null>(null);
+    const rarityCinematicActive =
+        !!dynamicDuoReveal ||
+        !!legendaryReveal;
 
     useEffect(() => {
         const unsubscribe =
@@ -401,43 +301,104 @@ export default function MultiplayerDraftPlayPage() {
             return;
         }
 
+        let active = true;
+
+        let unsubscribePlayerState:
+            (() => void) | null =
+            null;
+
         async function initialize() {
             try {
+                /*
+                 * IMPORTANT:
+                 * Make sure the player document exists
+                 * BEFORE subscribing to it.
+                 */
                 await ensureDraftPlayerState(
-                    code,
+                    code!,
                     user!.uid
                 );
+
+                if (!active) {
+                    return;
+                }
+
+                unsubscribePlayerState =
+                    listenToDraftPlayerState(
+                        code!,
+                        user!.uid,
+                        (updatedState) => {
+                            if (!active) {
+                                return;
+                            }
+
+                            setPlayerState(
+                                updatedState
+                            );
+
+                            if (updatedState) {
+                                setLoading(false);
+                            }
+                        }
+                    );
             } catch (error) {
                 console.error(
                     "Failed to initialize player state:",
                     error
                 );
+
+                if (active) {
+                    setLoading(false);
+                }
             }
         }
 
-        initialize();
+        void initialize();
 
-        const unsubscribe =
-            listenToDraftPlayerState(
-                code,
-                user.uid,
-                (updatedState) => {
-                    setPlayerState(
-                        updatedState
-                    );
+        return () => {
+            active = false;
 
-                    if (updatedState) {
-                        setLoading(false);
-                    }
-                }
-            );
-
-        return unsubscribe;
+            unsubscribePlayerState?.();
+        };
     }, [
-        user,
+        user?.uid,
         code,
-        match,
+        match?.host.uid,
+        match?.guest?.uid,
         router,
+    ]);
+
+    useEffect(() => {
+        if (
+            !user ||
+            !code ||
+            !match
+        ) {
+            return;
+        }
+
+        const isPlayer =
+            match.host.uid === user.uid ||
+            match.guest?.uid === user.uid;
+
+        if (!isPlayer) {
+            return;
+        }
+
+        ensureDraftPlayerState(
+            code,
+            user.uid
+        ).catch((error) => {
+            console.error(
+                "Failed to prepare Draft player state:",
+                error
+            );
+        });
+    }, [
+        user?.uid,
+        code,
+        match?.host.uid,
+        match?.guest?.uid,
     ]);
 
     useEffect(() => {
@@ -795,8 +756,6 @@ export default function MultiplayerDraftPlayPage() {
         ) {
             return;
         }
-
-
         /*
          * Only relevant during actual
          * character drafting.
@@ -923,31 +882,34 @@ export default function MultiplayerDraftPlayPage() {
 
     useEffect(() => {
         if (
+            dynamicDuoReveal ||
+            legendaryReveal
+        ) {
+            setDecisionSecondsRemaining(null);
+            setDecisionTimerMode(null);
+
+            decisionTimerKeyRef.current = null;
+            decisionDeadlineRef.current = null;
+            autoDecisionRef.current = false;
+
+            return;
+        }
+
+        if (
             !user ||
             !code ||
             !match ||
             !playerState
         ) {
-            setDecisionSecondsRemaining(
-                null
-            );
+            setDecisionSecondsRemaining(null);
+            setDecisionTimerMode(null);
 
-            setDecisionTimerMode(
-                null
-            );
-
-            decisionTimerKeyRef.current =
-                null;
-
-            decisionDeadlineRef.current =
-                null;
-
-            autoDecisionRef.current =
-                false;
+            decisionTimerKeyRef.current = null;
+            decisionDeadlineRef.current = null;
+            autoDecisionRef.current = false;
 
             return;
         }
-
 
         /*
          * Capture these after the null checks
@@ -1391,7 +1353,10 @@ export default function MultiplayerDraftPlayPage() {
 
             if (
                 nextMode === "position" &&
-                submittingPick
+                (
+                    submittingPick ||
+                    pickSubmissionRef.current
+                )
             ) {
                 return;
             }
@@ -1576,6 +1541,11 @@ export default function MultiplayerDraftPlayPage() {
                                 )
                                 ];
 
+                    if (pickSubmissionRef.current) {
+                        return;
+                    }
+
+                    pickSubmissionRef.current = true;
 
                     setSubmittingPick(
                         true
@@ -1698,6 +1668,8 @@ export default function MultiplayerDraftPlayPage() {
                     error
                 );
 
+                pickSubmissionRef.current = false;
+
                 autoDecisionRef.current =
                     false;
 
@@ -1757,7 +1729,14 @@ export default function MultiplayerDraftPlayPage() {
         pendingPowerPosition,
         pendingAscension,
         pendingDisruption,
+        dynamicDuoReveal,
+        legendaryReveal,
     ]);
+
+    useEffect(() => {
+        pickSubmissionRef.current = false;
+        setSubmittingPick(false);
+    }, [match?.round]);
 
     useEffect(() => {
         if (!match || !user) {
@@ -1933,7 +1912,24 @@ export default function MultiplayerDraftPlayPage() {
             playerState;
     }, [playerState]);
 
+    useEffect(() => {
+        return () => {
+            if (
+                legendaryRevealTimeoutRef.current !==
+                null
+            ) {
+                window.clearTimeout(
+                    legendaryRevealTimeoutRef.current
+                );
+            }
+        };
+    }, []);
+
     async function handleReroll() {
+        if (rarityCinematicActive) {
+            return;
+        }
+
         if (
             !user ||
             !code ||
@@ -1944,11 +1940,13 @@ export default function MultiplayerDraftPlayPage() {
             mySubmitted ||
             pendingPosition ||
             rerolling ||
+            rerollingRef.current ||
             lockingRoll
         ) {
             return;
         }
 
+        rerollingRef.current = true;
         setRerolling(true);
 
         try {
@@ -1956,21 +1954,13 @@ export default function MultiplayerDraftPlayPage() {
                 code,
                 user.uid
             );
-
-            /*
-             * Do NOT lock here.
-             *
-             * Once rerollUsed becomes true,
-             * the auto-lock effect below
-             * handles this rerolled character
-             * and every future character.
-             */
         } catch (error) {
             console.error(
                 "Failed to reroll character:",
                 error
             );
         } finally {
+            rerollingRef.current = false;
             setRerolling(false);
         }
     }
@@ -1979,6 +1969,10 @@ export default function MultiplayerDraftPlayPage() {
         event:
         React.DragEvent<HTMLDivElement>
     ) {
+        if (rarityCinematicActive) {
+            return;
+        }
+
         if (
             !currentCharacter ||
             !bothRollsLocked ||
@@ -2011,6 +2005,10 @@ export default function MultiplayerDraftPlayPage() {
         position:
         AnyDraftPosition
     ) {
+        if (rarityCinematicActive) {
+            return;
+        }
+
         event.preventDefault();
 
         if (
@@ -2042,6 +2040,10 @@ export default function MultiplayerDraftPlayPage() {
     function handleMobilePositionTap(
         position: AnyDraftPosition
     ) {
+        if (rarityCinematicActive) {
+            return;
+        }
+
         if (
             !currentCharacter ||
             !bothRollsLocked ||
@@ -2203,11 +2205,14 @@ export default function MultiplayerDraftPlayPage() {
             !user ||
             !pendingPosition ||
             submittingPick ||
+            pickSubmissionRef.current ||
             mySubmitted ||
             !currentCharacter
         ) {
             return;
         }
+
+        pickSubmissionRef.current = true;
 
         /*
          * Snapshot these BEFORE Firestore updates.
@@ -2222,6 +2227,9 @@ export default function MultiplayerDraftPlayPage() {
         const pickedCharacter =
             currentCharacter;
 
+        const submittedPosition =
+            pendingPosition;
+
         setSubmittingPick(true);
 
         try {
@@ -2234,7 +2242,8 @@ export default function MultiplayerDraftPlayPage() {
             setPendingPosition(null);
 
             /*
-             * Dynamic Duo cinematic
+             * Dynamic Duo always takes priority over
+             * normal rarity reveals, matching Solo.
              */
             if (activatedDynamicDuo) {
                 const partner =
@@ -2254,12 +2263,10 @@ export default function MultiplayerDraftPlayPage() {
                             .revealImageUrl,
 
                         tier:
-                        activatedDynamicDuo
-                            .tier,
+                        activatedDynamicDuo.tier,
 
                         bonus:
-                        activatedDynamicDuo
-                            .bonus,
+                        activatedDynamicDuo.bonus,
 
                         firstCharacterName:
                         partner.name,
@@ -2274,14 +2281,121 @@ export default function MultiplayerDraftPlayPage() {
                         );
                     }, DUO_REVEAL_DURATION);
                 }
+            } else {
+                /*
+                 * Read the authoritative Firestore pick.
+                 *
+                 * This is intentionally AFTER submission.
+                 * We do not calculate the grade locally,
+                 * because multiplayer synergy / Ultra
+                 * handling belongs to the server-side
+                 * transaction logic.
+                 */
+                try {
+                    const updatedState =
+                        await getDraftPlayerState(
+                            code,
+                            user.uid
+                        );
+
+                    const submittedPick =
+                        updatedState?.picks.find(
+                            (pick) =>
+                                pick.position ===
+                                submittedPosition &&
+                                pick.characterId ===
+                                pickedCharacter.id
+                        );
+
+                    if (submittedPick) {
+                        const revealDuration =
+                            getLegendaryRevealDuration(
+                                submittedPick.grade
+                            );
+
+                        if (revealDuration > 0) {
+                            const revealPick:
+                                DraftPick = {
+                                character:
+                                pickedCharacter,
+
+                                position:
+                                submittedPick.position,
+
+                                basePower:
+                                submittedPick.basePower,
+
+                                power:
+                                submittedPick.power,
+
+                                grade:
+                                submittedPick.grade,
+
+                                hasSynergy:
+                                submittedPick.hasSynergy,
+
+                                ascensionBonus:
+                                    submittedPick
+                                        .ascensionBonus ??
+                                    0,
+
+                                disruptionPenalty:
+                                    submittedPick
+                                        .disruptionPenalty ??
+                                    0,
+                            };
+
+                            if (
+                                legendaryRevealTimeoutRef
+                                    .current !== null
+                            ) {
+                                window.clearTimeout(
+                                    legendaryRevealTimeoutRef
+                                        .current
+                                );
+                            }
+
+                            setLegendaryReveal(
+                                revealPick
+                            );
+
+                            legendaryRevealTimeoutRef.current =
+                                window.setTimeout(
+                                    () => {
+                                        setLegendaryReveal(
+                                            null
+                                        );
+
+                                        legendaryRevealTimeoutRef.current =
+                                            null;
+                                    },
+                                    revealDuration
+                                );
+                        }
+                    }
+                } catch (revealError) {
+                    /*
+                     * Important:
+                     *
+                     * The actual pick already succeeded.
+                     * A cosmetic reveal failure should
+                     * NEVER make the match look like the
+                     * submission itself failed.
+                     */
+                    console.error(
+                        "Failed to prepare rarity reveal:",
+                        revealError
+                    );
+                }
             }
         } catch (error) {
+            pickSubmissionRef.current = false;
+            setSubmittingPick(false);
+
             console.error(
-                "Failed to submit pick:",
+                "Failed to submit multiplayer pick:",
                 error
             );
-        } finally {
-            setSubmittingPick(false);
         }
     }
 
@@ -2388,6 +2502,10 @@ export default function MultiplayerDraftPlayPage() {
             : null;
 
     async function handleLockRoll() {
+        if (rarityCinematicActive) {
+            return;
+        }
+
         if (
             !user ||
             !code ||
@@ -2620,13 +2738,20 @@ export default function MultiplayerDraftPlayPage() {
             : match.hostDrawOrder ?? [];
 
     return (
-        <main className="mx-auto min-h-[calc(100vh-130px)] max-w-[1700px] px-4 py-6">
+        <main className="mx-auto min-h-[calc(100vh-130px)] max-w-[1700px] px-2 py-2 sm:px-4 sm:py-4 md:py-6">
 
             {dynamicDuoReveal && (
                 <DynamicDuoReveal
                     duo={dynamicDuoReveal}
                 />
             )}
+
+            {legendaryReveal &&
+                !dynamicDuoReveal && (
+                    <LegendaryPickReveal
+                        pick={legendaryReveal}
+                    />
+                )}
 
             {/* ========================================================= */}
             {/* BACKGROUND */}
@@ -2644,12 +2769,12 @@ export default function MultiplayerDraftPlayPage() {
                 disconnectSecondsRemaining !== null && (
                     <div
                         className="
-                            mb-5
+                            mb-3
                             overflow-hidden
                             rounded-2xl
                             border border-yellow-400/25
                             bg-yellow-500/10
-                            px-5 py-4
+                            px-3 py-2.5 sm:px-5 sm:py-4
                         "
                     >
                         <div className="flex items-center gap-3">
@@ -2723,13 +2848,17 @@ export default function MultiplayerDraftPlayPage() {
 
             <section
                 className="
-                relative z-10
-                rounded-3xl
-                border border-pink-500/20
-                bg-black/40
-                p-6
-                shadow-[0_0_25px_rgba(236,72,153,0.08)]
-                backdrop-blur-xl
+                    relative
+                    z-10
+                    rounded-3xl
+                    border
+                    border-pink-500/20
+                    bg-black/40
+                    p-3
+                    shadow-[0_0_25px_rgba(236,72,153,0.08)]
+                    backdrop-blur-xl
+                    sm:p-4
+                    md:p-6
             "
             >
 
@@ -2737,34 +2866,33 @@ export default function MultiplayerDraftPlayPage() {
                 {/* HEADER */}
                 {/* ===================================================== */}
 
-                <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex flex-col gap-3 md:gap-4 lg:flex-row lg:items-start lg:justify-between">
 
                     <div>
-                        <p className="text-xs font-black uppercase tracking-[0.3em] text-pink-300/60">
-                            Multiplayer
+                        <p className="text-[9px] font-black uppercase tracking-[0.25em] text-pink-300/50 md:text-xs md:tracking-[0.3em]">
+                            Multiplayer Draft
                         </p>
 
-                        <h1 className="mt-3 text-5xl font-black text-white">
+                        <h1 className="mt-0.5 text-xl font-black text-white md:mt-2 md:text-4xl xl:text-5xl">
                             Blind Anime Character Draft
                         </h1>
 
-                        <p className="mt-3 max-w-3xl text-purple-100/70">
-                            Reveal each round&apos;s character head-to-head,
-                            read your opponent&apos;s draft, and strategically
-                            build the stronger lineup. Positions and ratings
-                            remain hidden until the final showdown.
-                        </p>
-
-                        <p className="mt-3 text-xs font-black uppercase tracking-[0.25em] text-pink-300/60">
+                        <p className="mt-1 text-[9px] font-black uppercase tracking-[0.2em] text-pink-300/55 md:mt-2 md:text-xs md:tracking-[0.25em]">
                             {match.status === "drafting"
                                 ? `Round ${match.round} / 9`
-                                : "Power Position Selection"}
+                                : match.status === "power-selection"
+                                    ? "Power Position Selection"
+                                    : match.status === "ascension"
+                                        ? "Ascension Selection"
+                                        : match.status === "disruption"
+                                            ? "Disruption Selection"
+                                            : "Final Reveal"}
                         </p>
                     </div>
 
 
                     {/* MATCH INFORMATION */}
-                    <div className="flex shrink-0 flex-wrap gap-3">
+                    <div className="grid shrink-0 grid-cols-2 gap-2 md:flex md:flex-wrap md:gap-3">
 
                         {/* DECISION TIMER */}
                         {decisionTimerMode &&
@@ -2772,11 +2900,18 @@ export default function MultiplayerDraftPlayPage() {
                             null && (
                                 <div
                                     className={`
-                                        min-w-[170px]
-                                        rounded-2xl
+                                        col-span-2
+                                        min-w-0
+                                        rounded-xl
                                         border
-                                        px-4
-                                        py-3
+                                        px-3
+                                        py-2
+
+                                        md:col-auto
+                                        md:min-w-[170px]
+                                        md:rounded-2xl
+                                        md:px-4
+                                        md:py-3
 
                                         ${
                                         decisionSecondsRemaining <=
@@ -2891,11 +3026,15 @@ export default function MultiplayerDraftPlayPage() {
                         {/* OPPONENT */}
                         <div
                             className="
-                                min-w-[170px]
-                                rounded-2xl
+                                min-w-0
+                                rounded-xl
                                 border border-purple-400/20
                                 bg-purple-500/5
-                                px-4 py-3
+                                px-3 py-2
+
+                                md:min-w-[170px]
+                                md:rounded-2xl
+                                md:px-4 md:py-3
                             "
                         >
                             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-purple-300/45">
@@ -2926,11 +3065,15 @@ export default function MultiplayerDraftPlayPage() {
                         {/* ROOM */}
                         <div
                             className="
-                            rounded-2xl
+                            min-w-0
+                            rounded-xl
                             border border-pink-400/20
                             bg-pink-500/5
-                            px-4 py-3
+                            px-3 py-2
                             text-right
+
+                            md:rounded-2xl
+                            md:px-4 md:py-3
                         "
                         >
                             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-pink-300/45">
@@ -2959,9 +3102,9 @@ export default function MultiplayerDraftPlayPage() {
                             bg-yellow-500/5
                             p-3
 
-                            sm:mt-8
+                            sm:mt-5
                             sm:rounded-3xl
-                            sm:p-6
+                            sm:p-5
                         "
                     >
 
@@ -3010,7 +3153,7 @@ export default function MultiplayerDraftPlayPage() {
                                                     rounded-2xl
                                                     border
                                                     bg-black/60
-                                                    p-3
+                                                    p-2.5
                                                     text-left
                                                     transition-all
                                                     duration-300
@@ -3168,7 +3311,7 @@ export default function MultiplayerDraftPlayPage() {
                 {/* ===================================================== */}
 
                 {match.status === "drafting" && (
-                    <div className="mt-6 grid gap-6 xl:grid-cols-[560px_1fr]">
+                    <div className="mt-3 grid gap-3 md:mt-5 md:gap-5 xl:grid-cols-[500px_1fr]">
 
                         {/* ================================================= */}
                         {/* LEFT SIDE */}
@@ -3177,14 +3320,10 @@ export default function MultiplayerDraftPlayPage() {
 
                         <div>
 
-                            <div className="mb-4 flex items-center justify-between">
+                            <div className="mb-2 sm:mb-3">
                                 <h2 className="text-xl font-bold text-white">
                                     Round Matchup
                                 </h2>
-
-                                <p className="text-xs font-black uppercase tracking-[0.2em] text-pink-300/50">
-                                    Round {match.round}
-                                </p>
                             </div>
 
                             <div className="grid grid-cols-2 gap-2 sm:gap-4">
@@ -3217,9 +3356,9 @@ export default function MultiplayerDraftPlayPage() {
                                                     className={`
                                                         relative
                                                         z-10
-                                                        h-[220px]
-                                                        sm:h-auto
-                                                        sm:min-h-[410px]
+                                                        h-[210px]
+                                                        sm:h-[320px]
+                                                        xl:h-[350px]
                                                         overflow-hidden
                                                         rounded-3xl
                                                         border
@@ -3247,24 +3386,6 @@ export default function MultiplayerDraftPlayPage() {
                                                 />
 
                                                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-
-
-                                                {/* ROUND BADGE */}
-                                                <div
-                                                    className="
-                                                        absolute left-4 top-4
-                                                        rounded-full
-                                                        border border-pink-400/30
-                                                        bg-black/70
-                                                        px-3 py-1.5
-                                                        text-[10px] font-black
-                                                        uppercase tracking-[0.2em]
-                                                        text-pink-200
-                                                        backdrop-blur-xl
-                                                    "
-                                                >
-                                                    Round {match.round}
-                                                </div>
 
 
                                                 {/* PRIVATE BADGE */}
@@ -3320,7 +3441,7 @@ export default function MultiplayerDraftPlayPage() {
                                             </div>
                                         </div>
                                     ) : mySubmitted ? (
-                                        <div className="flex h-[220px] sm:h-auto sm:min-h-[410px] flex-col items-center justify-center rounded-3xl border border-purple-400/20 bg-black/40">
+                                        <div className="flex h-[210px] flex-col items-center justify-center rounded-3xl border border-purple-400/20 bg-black/40 sm:h-[320px] xl:h-[350px]">
 
                                             <div className="flex h-14 w-14 items-center justify-center rounded-full border border-purple-400/20 bg-purple-500/10 text-2xl">
                                                 ✓
@@ -3336,7 +3457,7 @@ export default function MultiplayerDraftPlayPage() {
 
                                         </div>
                                     ) : (
-                                        <div className="flex h-[220px] sm:h-auto sm:min-h-[410px] flex-col items-center justify-center rounded-3xl border border-pink-500/20 bg-black/40">
+                                        <div className="flex h-[210px] flex-col items-center justify-center rounded-3xl border border-pink-500/20 bg-black/40 sm:h-[320px] xl:h-[350px]">
 
                                             <div className="h-10 w-10 animate-spin rounded-full border-4 border-pink-500/20 border-t-pink-400" />
 
@@ -3373,9 +3494,9 @@ export default function MultiplayerDraftPlayPage() {
                                         <div
                                             className="
                                                 relative
-                                                h-[220px]
-                                                sm:h-auto
-                                                sm:min-h-[410px]
+                                                h-[210px]
+                                                sm:h-[320px]
+                                                xl:h-[350px]
                                                 overflow-hidden
                                                 rounded-3xl
                                                 border border-purple-500/30
@@ -3398,37 +3519,6 @@ export default function MultiplayerDraftPlayPage() {
                                             />
 
                                             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-
-
-                                            {/* ROUND BADGE */}
-                                            <div
-                                                className="
-                                                    absolute
-                                                    left-2
-                                                    top-2
-                                                    rounded-full
-                                                    border
-                                                    border-purple-400/30
-                                                    bg-black/70
-                                                    px-2
-                                                    py-1
-                                                    text-[7px]
-                                                    font-black
-                                                    uppercase
-                                                    tracking-[0.08em]
-                                                    text-purple-200
-                                                    backdrop-blur-xl
-
-                                                    sm:left-4
-                                                    sm:top-4
-                                                    sm:px-3
-                                                    sm:py-1.5
-                                                    sm:text-[10px]
-                                                    sm:tracking-[0.2em]
-                                                "
-                                            >
-                                                Round {match.round}
-                                            </div>
 
 
                                             {/* OPPONENT BADGE */}
@@ -3529,9 +3619,9 @@ export default function MultiplayerDraftPlayPage() {
                                             className="
                                                 relative
                                                 flex
-                                                h-[220px]
-                                                sm:h-auto
-                                                sm:min-h-[410px]
+                                                h-[210px]
+                                                sm:h-[320px]
+                                                xl:h-[350px]
                                                 flex-col
                                                 items-center
                                                 justify-center
@@ -3541,36 +3631,6 @@ export default function MultiplayerDraftPlayPage() {
                                                 bg-black/40
                                             "
                                         >
-                                            {/* ROUND BADGE */}
-                                            <div
-                                                className="
-                                                    absolute
-                                                    left-2
-                                                    top-2
-                                                    rounded-full
-                                                    border
-                                                    border-pink-400/30
-                                                    bg-black/70
-                                                    px-2
-                                                    py-1
-                                                    text-[7px]
-                                                    font-black
-                                                    uppercase
-                                                    tracking-[0.08em]
-                                                    text-pink-200
-                                                    backdrop-blur-xl
-
-                                                    sm:left-4
-                                                    sm:top-4
-                                                    sm:px-3
-                                                    sm:py-1.5
-                                                    sm:text-[10px]
-                                                    sm:tracking-[0.2em]
-                                                "
-                                            >
-                                                Round {match.round}
-                                            </div>
-
 
                                             {/* HIDDEN ICON */}
                                             <div
@@ -3606,7 +3666,7 @@ export default function MultiplayerDraftPlayPage() {
                             {/* ROLL ACTIONS */}
                             {/* ============================================= */}
 
-                            <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-4">
+                            <div className="mt-2 grid grid-cols-2 gap-2 sm:mt-3 sm:gap-3">
 
                                 {/* REROLL */}
                                 <button
@@ -3628,8 +3688,8 @@ export default function MultiplayerDraftPlayPage() {
                                         py-3
                                         rounded-xl
                                         
-                                        sm:px-5
-                                        sm:py-5
+                                        sm:px-4
+                                        sm:py-3
                                         sm:rounded-3xl
                                         transition-all duration-300
 
@@ -3740,8 +3800,8 @@ export default function MultiplayerDraftPlayPage() {
                                         py-3
                                         rounded-xl
                                         
-                                        sm:px-5
-                                        sm:py-5
+                                        sm:px-4
+                                        sm:py-3
                                         sm:rounded-3xl
                                         font-black
                                         transition-all duration-300
@@ -3824,25 +3884,10 @@ export default function MultiplayerDraftPlayPage() {
 
                         <div>
 
-                            <div className="mb-4 flex items-center justify-between gap-4">
-
+                            <div className="mb-2 sm:mb-3">
                                 <h2 className="text-xl font-bold text-white">
                                     Team Positions
                                 </h2>
-
-                                <div
-                                    className="
-                                    rounded-full
-                                    border border-pink-400/20
-                                    bg-pink-500/5
-                                    px-3 py-1.5
-                                    text-[10px] font-black
-                                    uppercase tracking-[0.2em]
-                                    text-pink-300/50
-                                "
-                                >
-                                    Your Team
-                                </div>
                             </div>
 
                             {/* ============================================= */}
@@ -3853,7 +3898,7 @@ export default function MultiplayerDraftPlayPage() {
                                 className="
                                     grid
                                     grid-cols-3
-                                    gap-2
+                                    gap-1.5
                                     md:hidden
                                 "
                             >
@@ -3899,10 +3944,10 @@ export default function MultiplayerDraftPlayPage() {
 
                                                 className={`
                                                     relative
-                                                    h-[68px]
+                                                    h-[64px]
                                                     min-w-0
                                                     overflow-hidden
-                                                    rounded-xl
+                                                    rounded-2xl
                                                     border
                                                     px-2.5
                                                     py-2
@@ -4027,9 +4072,10 @@ export default function MultiplayerDraftPlayPage() {
                                                 {pick && (
                                                     <div
                                                         className="
-                                                            mt-1
+                                                            mt-0.5
                                                             flex
-                                                            items-end
+                                                            min-w-0
+                                                            items-center
                                                             justify-between
                                                             gap-1
                                                         "
@@ -4055,8 +4101,11 @@ export default function MultiplayerDraftPlayPage() {
 
                                                         <p
                                                             className={`
+                                                                inline-block
                                                                 shrink-0
-                                                                text-base
+                                                                px-0.5
+                                                                pb-0.5
+                                                                text-lg
                                                                 font-black
                                                                 italic
                                                                 leading-none
@@ -4125,7 +4174,7 @@ export default function MultiplayerDraftPlayPage() {
                                 )}
                             </div>
 
-                            <div className="hidden gap-4 md:grid md:grid-cols-2 xl:grid-cols-5">
+                            <div className="hidden gap-3 md:grid md:grid-cols-2 xl:grid-cols-5 xl:gap-3">
                                 {gridPositions.map(
                                     (position) => {
                                         const isPowerPosition =
@@ -4203,11 +4252,13 @@ export default function MultiplayerDraftPlayPage() {
 
                                                 className={`
                                                     relative
-                                                    min-h-[325px]
+                                                    min-h-[225px]
+                                                    xl:min-h-[290px]
+                                                    2xl:min-h-[315px]
                                                     rounded-3xl
                                                     border-2
                                                     border-dashed
-                                                    p-3
+                                                    p-3 xl:p-4
                                                     transition
                                         
                                                     ${
@@ -4260,7 +4311,7 @@ export default function MultiplayerDraftPlayPage() {
                                                 {/* EMPTY SLOT */}
                                                 {!pick &&
                                                     !pendingHere && (
-                                                        <div className="mt-8 text-center text-sm font-semibold text-pink-300/60">
+                                                        <div className="mt-6 text-center text-xs font-semibold text-pink-300/60">
                                                             {mySubmitted
                                                                 ? "Waiting for next round"
                                                                 : "Drop character here"}
@@ -4272,7 +4323,7 @@ export default function MultiplayerDraftPlayPage() {
                                                 {!pick &&
                                                     pendingHere &&
                                                     currentCharacter && (
-                                                        <div className="relative mt-3 min-h-[255px] overflow-hidden rounded-2xl border-2 border-yellow-300 bg-black shadow-[0_0_25px_rgba(250,204,21,0.2)]">
+                                                        <div className="relative mt-2 h-[170px] xl:h-[235px] 2xl:h-[260px] overflow-hidden rounded-2xl border-2 border-yellow-300 bg-black shadow-[0_0_25px_rgba(250,204,21,0.2)]">
 
                                                             <img
                                                                 src={
@@ -4289,25 +4340,25 @@ export default function MultiplayerDraftPlayPage() {
 
                                                             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
 
-                                                            <div className="absolute bottom-0 left-0 right-0 p-4 text-left">
+                                                            <div className="absolute bottom-0 left-0 right-0 p-3 text-left">
 
                                                                 <p className="text-xs font-bold uppercase tracking-widest text-yellow-300">
                                                                     Confirm placement?
                                                                 </p>
 
-                                                                <h3 className="mt-2 text-xl font-black text-white drop-shadow">
+                                                                <h3 className="mt-1 text-base font-black text-white drop-shadow">
                                                                     {
                                                                         currentCharacter.name
                                                                     }
                                                                 </h3>
 
-                                                                <p className="text-sm font-medium text-white/75">
+                                                                <p className="truncate text-xs font-medium text-white/65">
                                                                     {
                                                                         currentCharacter.anime
                                                                     }
                                                                 </p>
 
-                                                                <div className="mt-4 flex flex-wrap gap-2">
+                                                                <div className="mt-2 flex flex-wrap gap-2">
 
                                                                     <button
                                                                         type="button"
@@ -4370,102 +4421,110 @@ export default function MultiplayerDraftPlayPage() {
                                                 {/* LOCKED PICK */}
                                                 {pick &&
                                                     pickedCharacter && (
-                                                        <div
-                                                            className={`
+                                                        <GradeEffectWrap
+                                                            grade={pick.grade}
+                                                            radius={16}
+                                                            className="
                                                                 relative
-                                                                mt-3
-                                                                min-h-[255px]
-                                                                overflow-hidden
-                                                                rounded-2xl
-                                                                border-2
-                                                                bg-black
-                                                                transition
-                            
-                                                                ${
-                                                                pick.hasDynamicDuo
-                                                                    ? "border-yellow-300 shadow-[0_0_28px_rgba(250,204,21,0.5)]"
-                                                                    : pick.hasSynergy
-                                                                        ? "border-pink-300 shadow-[0_0_24px_rgba(244,114,182,0.55)]"
-                                                                        : "border-pink-500/30"
-                                                                }
-                                                            `}
+                                                                mt-2
+                                                                h-[170px]
+                                                                xl:h-[235px]
+                                                                2xl:h-[260px]
+                                                                w-full
+                                                            "
                                                         >
-                                                            <img
-                                                                src={
-                                                                    pickedCharacter.imageUrl
-                                                                }
-                                                                alt={
-                                                                    pickedCharacter.name
-                                                                }
-                                                                draggable={
-                                                                    false
-                                                                }
-                                                                className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_20%]"
-                                                            />
+                                                            <div
+                                                                className={`
+                                                                    relative
+                                                                    h-full
+                                                                    w-full
+                                                                    overflow-hidden
+                                                                    rounded-2xl
+                                                                    border-2
+                                                                    bg-black
+                                                                    transition
 
-                                                            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-
-                                                            <div className="absolute bottom-0 left-0 right-0 p-4 text-left">
-
-                                                                {pick.hasSynergy &&
-                                                                    !pick.hasDynamicDuo && (
-                                                                        <p className="mb-2 text-xs font-black uppercase tracking-widest text-pink-300">
-                                                                            Series Link
-                                                                        </p>
-                                                                    )}
-
-                                                                {pick.hasDynamicDuo &&
-                                                                    pick.dynamicDuoTier &&
-                                                                    (pick.dynamicDuoBonus ?? 0) > 0 && (
-                                                                        <p
-                                                                            className="
-                                                                                mb-2
-                                                                                text-xs
-                                                                                font-black
-                                                                                uppercase
-                                                                                tracking-widest
-                                                                                text-yellow-200
-                                                                                drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]
-                                                                            "
-                                                                        >
-                                                                            ⚡ {pick.dynamicDuoTier} Duo +{pick.dynamicDuoBonus}
-                                                                        </p>
-                                                                    )}
-
-                                                                <h3 className="text-xl font-black text-white drop-shadow">
-                                                                    {
-                                                                        pickedCharacter.name
+                                                                    ${
+                                                                    pick.grade === "S" ||
+                                                                    pick.grade === "S+" ||
+                                                                    pick.grade === "U"
+                                                                        ? "border-transparent !shadow-none !ring-0"
+                                                                        : pick.hasDynamicDuo
+                                                                            ? "border-yellow-300 shadow-[0_0_28px_rgba(250,204,21,0.5)]"
+                                                                            : pick.hasSynergy
+                                                                                ? "border-pink-300 shadow-[0_0_24px_rgba(244,114,182,0.55)]"
+                                                                                : getGradeStyle(
+                                                                                    pick.grade
+                                                                                ).border
                                                                     }
-                                                                </h3>
+                                                                `}
+                                                            >
+                                                                <img
+                                                                    src={pickedCharacter.imageUrl}
+                                                                    alt={pickedCharacter.name}
+                                                                    draggable={false}
+                                                                    className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_20%]"
+                                                                />
 
-                                                                <p className="text-sm font-medium text-white/75">
-                                                                    {
-                                                                        pickedCharacter.anime
-                                                                    }
-                                                                </p>
+                                                                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
 
-                                                                <div className="mt-3 flex items-end justify-between">
+                                                                <div className="absolute bottom-0 left-0 right-0 p-3 text-left">
+                                                                    {pick.hasSynergy &&
+                                                                        !pick.hasDynamicDuo && (
+                                                                            <p className="mb-1 text-[8px] font-black uppercase tracking-widest text-pink-300">
+                                                                                Series Link
+                                                                            </p>
+                                                                        )}
 
-                                                                    <p className="text-3xl font-black italic text-yellow-300 drop-shadow">
-                                                                        {
-                                                                            pick.grade
-                                                                        }
+                                                                    {pick.hasDynamicDuo &&
+                                                                        pick.dynamicDuoTier &&
+                                                                        (pick.dynamicDuoBonus ?? 0) > 0 && (
+                                                                            <p className="mb-1 text-[8px] font-black uppercase tracking-widest text-yellow-200 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]">
+                                                                                ⚡ {pick.dynamicDuoTier} Duo +{pick.dynamicDuoBonus}
+                                                                            </p>
+                                                                        )}
+
+                                                                    <h3 className="truncate text-base font-black leading-tight text-white drop-shadow">
+                                                                        {pickedCharacter.name}
+                                                                    </h3>
+
+                                                                    <p className="truncate text-[10px] font-medium text-white/55">
+                                                                        {pickedCharacter.anime}
                                                                     </p>
 
-                                                                    <div className="text-right">
-                                                                        <p className="text-xl font-black text-white">
-                                                                            <RollingPower
-                                                                                value={pick.power}
-                                                                            />
+                                                                    <div className="mt-1 flex items-end justify-between">
+                                                                        <p
+                                                                            className={`
+                                                                                inline-block
+                                                                                px-1
+                                                                                pb-0.5
+                                                                                text-2xl
+                                                                                font-black
+                                                                                italic
+                                                                                leading-none
+                                                                                ${getGradeStyle(
+                                                                                    pick.grade
+                                                                                ).grade}
+                                                                            `}
+                                                                        >
+                                                                            {pick.grade}
                                                                         </p>
 
-                                                                        <p className="text-[9px] font-black uppercase tracking-widest text-white/40">
-                                                                            OVR
-                                                                        </p>
+                                                                        <div className="text-right">
+                                                                            <p className="text-lg font-black leading-none text-white">
+                                                                                <RollingPower
+                                                                                    value={pick.power}
+                                                                                />
+                                                                            </p>
+
+                                                                            <p className="mt-0.5 text-[7px] font-black uppercase tracking-widest text-white/35">
+                                                                                Power
+                                                                            </p>
+                                                                        </div>
                                                                     </div>
                                                                 </div>
                                                             </div>
-                                                        </div>
+                                                        </GradeEffectWrap>
                                                     )}
                                             </div>
                                         );
@@ -4477,7 +4536,7 @@ export default function MultiplayerDraftPlayPage() {
                 )}
 
                 {match.status === "ascension" && (
-                    <div className="mt-8 rounded-3xl border border-yellow-400/20 bg-yellow-500/5 p-6">
+                    <div className="mt-4 rounded-2xl border border-yellow-400/20 bg-yellow-500/5 p-3 sm:mt-6 sm:rounded-3xl sm:p-5">
 
                         <div className="text-center">
 
@@ -4501,13 +4560,17 @@ export default function MultiplayerDraftPlayPage() {
 
                         <div
                             className="
-                                mt-7
+                                mt-4
                                 overflow-hidden
-                                rounded-3xl
+                                rounded-2xl
                                 border border-white/10
                                 bg-black/35
-                                p-5
+                                p-3
                                 shadow-[0_0_30px_rgba(0,0,0,0.18)]
+
+                                sm:mt-5
+                                sm:rounded-3xl
+                                sm:p-4
                             "
                         >
 
@@ -5220,9 +5283,9 @@ export default function MultiplayerDraftPlayPage() {
                                 border border-red-400/20
                                 bg-red-500/[0.04]
                                 p-3
-                                sm:mt-7
+                                sm:mt-5
                                 sm:rounded-3xl
-                                sm:p-5
+                                sm:p-4
                                 shadow-[0_0_30px_rgba(248,113,113,0.08)]
                             "
                         >

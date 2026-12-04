@@ -1,7 +1,8 @@
 "use client";
 
 import {
-    useEffect,
+    useCallback,
+    useEffect, useRef,
     useState,
 } from "react";
 
@@ -22,7 +23,7 @@ import {
     cancelOpenDraftQueue,
     clearOpenDraftQueueEntry,
     createDraftMatch, enterOpenDraftQueue,
-    joinDraftMatch, listenToDraftMatchHistory, listenToOpenDraftQueue,
+    joinDraftMatch, listenToDraftMatchHistory, listenToOpenDraftQueue, retryOpenDraftQueueMatch,
 } from "@/lib/multiplayerDraft";
 import {DraftMatchHistoryEntry} from "@/types/multiplayerDraft";
 
@@ -36,7 +37,51 @@ export default function MultiplayerDraftPage() {
     const [creating, setCreating] = useState(false);
     const [queueing, setQueueing] = useState(false);
     const [queueError, setQueueError] = useState("");
+    const [queueActionBusy, setQueueActionBusy] = useState(false);
+    const queueActionRef = useRef(false);const retryingQueueRef = useRef(false);
+    const navigatingToMatchRef = useRef(false);
     const [matchHistory, setMatchHistory,] = useState<DraftMatchHistoryEntry[]>([]);
+
+    const goToMatchedLobby =
+        useCallback(
+            async (
+                matchCode: string
+            ) => {
+                const uid =
+                    user?.uid;
+
+                if (
+                    !uid ||
+                    navigatingToMatchRef.current
+                ) {
+                    return;
+                }
+
+                navigatingToMatchRef.current =
+                    true;
+
+                setQueueing(false);
+
+                try {
+                    await clearOpenDraftQueueEntry(
+                        uid
+                    );
+                } catch (error) {
+                    console.error(
+                        "Failed to clear matched queue state:",
+                        error
+                    );
+                }
+
+                router.push(
+                    `/games/draft/multiplayer/${matchCode}`
+                );
+            },
+            [
+                router,
+                user?.uid,
+            ]
+        );
 
     useEffect(() => {
         const unsubscribe =
@@ -94,52 +139,128 @@ export default function MultiplayerDraftPage() {
     }
 
     useEffect(() => {
+        const uid =
+            user?.uid;
+
         if (
-            !user ||
+            !uid ||
             !queueing
         ) {
             return;
         }
 
-        const unsubscribe =
-            listenToOpenDraftQueue(
-                user.uid,
-                async (
+        return listenToOpenDraftQueue(
+            uid,
+            (matchCode) => {
+                void goToMatchedLobby(
                     matchCode
-                ) => {
-                    setQueueing(false);
+                );
+            }
+        );
+    }, [
+        user?.uid,
+        queueing,
+        goToMatchedLobby,
+    ]);
 
-                    try {
-                        await clearOpenDraftQueueEntry(
-                            user.uid
-                        );
-                    } catch (error) {
-                        console.error(
-                            "Failed to clear matched queue entry:",
-                            error
-                        );
-                    }
+    useEffect(() => {
+        const uid =
+            user?.uid;
 
-                    router.push(
-                        `/games/draft/multiplayer/${matchCode}`
+        if (
+            !uid ||
+            !queueing
+        ) {
+            return;
+        }
+
+        const displayName =
+            user?.displayName ??
+            "Player";
+
+        let active = true;
+
+        async function retryMatchmaking() {
+            if (
+                !active ||
+                queueActionRef.current ||
+                retryingQueueRef.current ||
+                navigatingToMatchRef.current
+            ) {
+                return;
+            }
+
+            retryingQueueRef.current =
+                true;
+
+            try {
+                const matchCode =
+                    await retryOpenDraftQueueMatch(
+                        uid!,
+                        displayName
+                    );
+
+                if (
+                    active &&
+                    matchCode
+                ) {
+                    await goToMatchedLobby(
+                        matchCode
                     );
                 }
+            } catch (error) {
+                console.error(
+                    "Failed to retry open matchmaking:",
+                    error
+                );
+            } finally {
+                retryingQueueRef.current =
+                    false;
+            }
+        }
+
+        /*
+         * Retry regularly while queued.
+         *
+         * This handles brief RTDB presence races
+         * without requiring a page refresh.
+         */
+        const interval =
+            window.setInterval(
+                () => {
+                    void retryMatchmaking();
+                },
+                1500
             );
 
-        return unsubscribe;
+        return () => {
+            active = false;
+
+            window.clearInterval(
+                interval
+            );
+        };
     }, [
-        user,
+        user?.uid,
+        user?.displayName,
         queueing,
-        router,
+        goToMatchedLobby,
     ]);
 
     async function handleOpenQueue() {
         if (
             !user ||
-            queueing
+            queueing ||
+            queueActionRef.current ||
+            navigatingToMatchRef.current
         ) {
             return;
         }
+
+        queueActionRef.current =
+            true;
+
+        setQueueActionBusy(true);
 
         setError("");
         setQueueError("");
@@ -153,21 +274,9 @@ export default function MultiplayerDraftPage() {
                     "Player"
                 );
 
-            /*
-             * We found somebody ourselves.
-             *
-             * Since WE created the match,
-             * we already know its code.
-             */
             if (matchCode) {
-                setQueueing(false);
-
-                await clearOpenDraftQueueEntry(
-                    user.uid
-                ).catch(() => {});
-
-                router.push(
-                    `/games/draft/multiplayer/${matchCode}`
+                await goToMatchedLobby(
+                    matchCode
                 );
             }
         } catch (error) {
@@ -181,13 +290,27 @@ export default function MultiplayerDraftPage() {
             );
 
             setQueueing(false);
+        } finally {
+            queueActionRef.current =
+                false;
+
+            setQueueActionBusy(false);
         }
     }
 
     async function handleCancelQueue() {
-        if (!user) {
+        if (
+            !user ||
+            queueActionRef.current ||
+            navigatingToMatchRef.current
+        ) {
             return;
         }
+
+        queueActionRef.current =
+            true;
+
+        setQueueActionBusy(true);
 
         try {
             const matchCode =
@@ -196,19 +319,12 @@ export default function MultiplayerDraftPage() {
                 );
 
             /*
-             * Matchmaking beat our cancellation.
-             *
-             * Don't abandon the opponent.
+             * Match transaction won immediately
+             * before our cancellation.
              */
             if (matchCode) {
-                setQueueing(false);
-
-                await clearOpenDraftQueueEntry(
-                    user.uid
-                ).catch(() => {});
-
-                router.push(
-                    `/games/draft/multiplayer/${matchCode}`
+                await goToMatchedLobby(
+                    matchCode
                 );
 
                 return;
@@ -224,6 +340,11 @@ export default function MultiplayerDraftPage() {
             setQueueError(
                 "Unable to cancel matchmaking."
             );
+        } finally {
+            queueActionRef.current =
+                false;
+
+            setQueueActionBusy(false);
         }
     }
 
@@ -464,7 +585,8 @@ export default function MultiplayerDraftPage() {
                                     onClick={handleOpenQueue}
                                     disabled={
                                         creating ||
-                                        joining
+                                        joining ||
+                                        queueActionBusy
                                     }
                                     className="
                                     mt-6 w-full
@@ -541,6 +663,7 @@ export default function MultiplayerDraftPage() {
                                 <button
                                     type="button"
                                     onClick={handleCancelQueue}
+                                    disabled={queueActionBusy}
                                     className="
                                     mt-6
                                     rounded-2xl
@@ -555,9 +678,13 @@ export default function MultiplayerDraftPage() {
                                     hover:border-red-400/30
                                     hover:bg-red-500/10
                                     hover:text-red-200
+                                    disabled:cursor-not-allowed
+                                    disabled:opacity-50
                                 "
                                 >
-                                    Cancel Queue
+                                    {queueActionBusy
+                                        ? "Updating Queue..."
+                                        : "Cancel Queue"}
                                 </button>
 
                             </div>

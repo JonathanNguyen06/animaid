@@ -3343,7 +3343,7 @@ export const draftCharacters: DraftCharacter[] = [
         id: "kusuo-saiki",
         name: "Kusuo Saiki",
         anime: "The Disastrous Life of Saiki K.",
-        imageUrl: "https://cdn.myanimelist.net/images/characters/12/337932.webp",
+        imageUrl: "/draft/misc/saikik.jpg",
         stats: {
             leadership: 65,
             power: 99,
@@ -5842,7 +5842,7 @@ export const draftCharacters: DraftCharacter[] = [
         id: "okarun",
         name: "Okarun",
         anime: "Dandadan",
-        imageUrl: "/draft/dandadan/okarun.webp",
+        imageUrl: "/draft/dandadan/okarun.jpg",
         stats: {
             leadership: 69,
             power: 84,
@@ -5920,7 +5920,7 @@ export const draftCharacters: DraftCharacter[] = [
         id: "anya-forger",
         name: "Anya Forger",
         anime: "Spy x Family",
-        imageUrl: "/draft/spyxfamily/anya.webp",
+        imageUrl: "/draft/spyxfamily/anya.jpg",
         stats: {
             leadership: 40,
             power: 8,
@@ -6009,7 +6009,7 @@ export const draftCharacters: DraftCharacter[] = [
             {
                 partnerId: "kamina",
                 tier: "Iconic",
-                revealImageUrl: "/draft/dynamic-duos/simon_kamina.webp",
+                revealImageUrl: "/draft/dynamic-duos/simon_kamina.gif",
             },
         ],
     },
