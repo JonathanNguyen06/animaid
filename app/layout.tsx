@@ -7,7 +7,6 @@ import {HeartIcon} from "@heroicons/react/24/outline";
 import React from "react";
 import DraftChallengeWatcher from "@/app/components/DraftChallengeWatcher";
 import { Analytics } from '@vercel/analytics/next';
-import SiteActivityTracker from "@/app/components/SiteActivityTracker";
 import { cn } from "@/lib/utils";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
