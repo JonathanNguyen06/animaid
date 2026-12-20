@@ -343,7 +343,7 @@ export const draftCharacters: DraftCharacter[] = [
         stats: {
             leadership: 60,
             power: 64,
-            utility: 56,
+            utility: 80,
             speed: 61,
             iq: 66,
             defense: 58,
@@ -357,8 +357,8 @@ export const draftCharacters: DraftCharacter[] = [
         stats: {
             leadership: 72,
             power: 82,
-            utility: 87,
-            speed: 61,
+            utility: 95,
+            speed: 74,
             iq: 78,
             defense: 79,
         },
