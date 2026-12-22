@@ -6,6 +6,7 @@ type SPlusFlameProps = {
     children: ReactNode;
     className?: string;
     radius?: number;
+    height?: number;
 };
 
 export default function SPlusFlame({
@@ -13,6 +14,7 @@ export default function SPlusFlame({
                                        children,
                                        className = "relative h-full w-full",
                                        radius = 16,
+                                       height = 68,
                                    }: SPlusFlameProps) {
     if (!enabled) {
         return <>{children}</>;
@@ -22,7 +24,7 @@ export default function SPlusFlame({
         <FlameWrap
             className={className}
             intensity={0.5}
-            height={68}
+            height={height}
             smoke={0.45}
             speed={1.05}
             radius={radius}

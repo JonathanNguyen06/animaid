@@ -38,7 +38,15 @@ type UserProfile = {
 };
 
 
-export default function FriendRequestsPanel() {
+export default function FriendRequestsPanel({
+    onAccepted,
+    onCountChange,
+}: {
+    /** Called after a request is accepted (e.g. to reload the friends list). */
+    onAccepted?: () => void;
+    /** Called whenever the number of pending requests shown here changes. */
+    onCountChange?: (count: number) => void;
+} = {}) {
     const [
         requests,
         setRequests,
@@ -112,6 +120,13 @@ export default function FriendRequestsPanel() {
 
         loadRequests();
     }, []);
+
+
+    useEffect(() => {
+        if (!loading) {
+            onCountChange?.(requests.length);
+        }
+    }, [loading, requests.length, onCountChange]);
 
 
     // =========================================================
@@ -192,6 +207,8 @@ export default function FriendRequestsPanel() {
                         request.fromUid
                 )
             );
+
+            onAccepted?.();
         } catch (error) {
             console.error(
                 "Failed to accept friend request:",

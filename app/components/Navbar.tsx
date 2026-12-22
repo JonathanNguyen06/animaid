@@ -514,29 +514,6 @@ const Navbar = () => {
                                         </div>
 
 
-                                        <Link
-                                            href="/profile/me"
-                                            onClick={() =>
-                                                setOpen(
-                                                    false
-                                                )
-                                            }
-                                            className="
-                                                block
-                                                px-4
-                                                py-3
-                                                text-sm
-                                                font-semibold
-                                                text-purple-100/75
-                                                transition
-                                                hover:bg-pink-500/10
-                                                hover:text-pink-200
-                                            "
-                                        >
-                                            Profile
-                                        </Link>
-
-
                                         <button
                                             type="button"
                                             onClick={

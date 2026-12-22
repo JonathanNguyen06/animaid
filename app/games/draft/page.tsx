@@ -6,7 +6,7 @@ import {
     applyTeamBonuses,
     calculateDraftPower,
     draftPositions,
-    getDraftPickGrade, getDynamicDuoMatchForCharacter, getGradeGlow, getGradeStyle, getPositionIcon,
+    getDraftPickGrade, getDynamicDuoMatchForCharacter, getGradeStyle, getPositionIcon,
 } from "@/data/draftLogic";
 import {auth, getDraftHighScore, saveDraftHighScore, type DraftHighScore,} from "@/lib/firebase";
 import { onAuthStateChanged, type User } from "firebase/auth";
@@ -16,7 +16,7 @@ import PositionBreakdownTooltip from "@/app/components/PositionBreakdownToolTip"
 import DynamicDuoRainbowAura from "@/app/components/dynamic-duo/DynamicDuoRainbowAura";
 import DynamicDuoReveal, {DynamicDuoRevealData} from "@/app/components/dynamic-duo/DynamicDuoReveal";
 import LegendaryPickReveal from "@/app/components/LegendaryPickReveal";
-import GradeEffectWrap from "@/app/components/GradeEffectWrap";
+import DraftPickCard from "@/app/components/DraftPickCard";
 
 function getDraftGrade(totalPower: number) {
     if (totalPower >= 750) return "Legendary";
@@ -1698,152 +1698,10 @@ export default function DraftPage() {
                                             )}
 
                                             {pick && (
-                                                <GradeEffectWrap
-                                                    grade={pick.grade}
-                                                    radius={
-                                                        pick.grade === "S+"
-                                                            ? 32
-                                                            : 16
-                                                    }
-                                                    className="
-                                                        relative
-                                                        mt-3
-                                                        h-[255px]
-                                                        w-full
-                                                    "
-                                                >
-                                                    <div
-                                                        className={`
-                                                            relative
-                                                            overflow-hidden
-                                                            border-2
-                                                            bg-black
-                                                            transition
-                                                    
-                                                            ${
-                                                            pick.grade === "S+"
-                                                                ? `
-                                                                    mx-auto
-                                                                    h-[calc(100%-4px)]
-                                                                    w-[calc(100%-4px)]
-                                                                    rounded-[40px]
-                                                                `
-                                                                : pick.grade === "S"
-                                                                    ? `
-                                                                        h-full
-                                                                        w-full
-                                                                        rounded-2xl
-                                                                    `
-                                                                    : `
-                                                                        mt-3
-                                                                        min-h-[255px]
-                                                                        w-full
-                                                                        rounded-2xl
-                                                                    `
-                                                            }
-
-                                                            ${
-                                                                pick.grade === "S" ||
-                                                                pick.grade === "S+" ||
-                                                                pick.grade === "U"
-                                                                    ? `
-                                                                        border-transparent
-                                                                        !shadow-none
-                                                                        !ring-0
-                                                                    `
-                                                                    : pick.hasDynamicDuo
-                                                                        ? "border-yellow-300 shadow-[0_0_28px_rgba(250,204,21,0.5)]"
-                                                                        : pick.hasSynergy
-                                                                            ? "border-pink-300 shadow-[0_0_24px_rgba(244,114,182,0.55)]"
-                                                                            : getGradeGlow(pick.grade)
-                                                            }
-                                                        `}
-                                                    >
-                                                        <img
-                                                            src={pick.character.imageUrl}
-                                                            alt={pick.character.name}
-                                                            draggable={false}
-                                                            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_20%]"
-                                                        />
-
-                                                        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-
-                                                        <div
-                                                            className="
-                                                                absolute
-                                                                bottom-0
-                                                                left-0
-                                                                right-0
-                                                                p-4
-                                                                text-left
-
-                                                                lg:p-5
-                                                            "
-                                                        >
-                                                            {pick.hasSynergy &&
-                                                                !pick.hasDynamicDuo && (
-                                                                    <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-pink-300">
-                                                                        Series Link
-                                                                    </p>
-                                                                )}
-
-                                                            {pick.hasDynamicDuo &&
-                                                                pick.dynamicDuoTier &&
-                                                                (pick.dynamicDuoBonus ?? 0) > 0 && (
-                                                                    <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-yellow-200">
-                                                                        ⚡ {pick.dynamicDuoTier} Duo +{pick.dynamicDuoBonus}
-                                                                    </p>
-                                                                )}
-
-                                                            <h3
-                                                                className="
-                                                                    text-lg
-                                                                    font-black
-                                                                    leading-tight
-                                                                    text-white
-                                                                    drop-shadow
-
-                                                                    lg:text-xl
-                                                                "
-                                                            >
-                                                                {pick.character.name}
-                                                            </h3>
-
-                                                            <p
-                                                                className="
-                                                                    mt-0.5
-                                                                    text-xs
-                                                                    font-medium
-                                                                    text-white/65
-
-                                                                    lg:text-sm
-                                                                "
-                                                            >
-                                                                {pick.character.anime}
-                                                            </p>
-
-                                                            <p
-                                                                className={`
-                                                                    mt-3
-                                                                    text-3xl
-                                                                    font-black
-                                                                    italic
-                                                                    leading-none
-                                                        
-                                                                    lg:text-4xl
-                                                        
-                                                                    ${
-                                                                    getGradeStyle(
-                                                                        pick.grade
-                                                                    ).grade
-                                                                    }
-                                                                `}
-                                                            >
-                                                                {pick.grade}
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                </GradeEffectWrap>
+                                                <DraftPickCard
+                                                    pick={pick}
+                                                    className="mt-3 h-[255px]"
+                                                />
                                             )}
                                         </div>
                                     );

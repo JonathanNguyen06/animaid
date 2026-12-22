@@ -10,6 +10,8 @@ type GradeEffectWrapProps = {
     children: ReactNode;
     className?: string;
     radius?: number;
+    /** Shorter flames for small cards whose effect is clipped to their slot. */
+    compact?: boolean;
 };
 
 export default function GradeEffectWrap({
@@ -17,6 +19,7 @@ export default function GradeEffectWrap({
                                             children,
                                             className = "relative h-full w-full",
                                             radius = 24,
+                                            compact = false,
                                         }: GradeEffectWrapProps) {
     if (grade === "U") {
         return (
@@ -35,6 +38,7 @@ export default function GradeEffectWrap({
             <SPlusFlame
                 enabled
                 radius={radius}
+                height={compact ? 26 : undefined}
                 className={className}
             >
                 {children}
